@@ -1,0 +1,21 @@
+{
+  "ancho_ascii": 177,
+  "caracteres": " .:-=+*#%@",
+  "invertir_mapa": false,
+  "modo_color": "bw",
+  "paleta_preset": "floral",
+  "color_fondo": [
+    0,
+    0,
+    0
+  ],
+  "metodo_segmentacion": "chroma",
+  "ruta_salida": "output/resultado.mp4",
+  "tema": "mono",
+  "escala_fuente": 100,
+  "reducir_movimiento": false,
+  "bucle": true,
+  "abrir_ultimo": false,
+  "preset_caracteres": "clasico",
+  "ultimo_video": "C:/Users/PracticanteSistemas3/OneDrive - CORPORACION EDUCATIVA MINUTO DE DIOS/Escritorio/horse.mp4"
+}

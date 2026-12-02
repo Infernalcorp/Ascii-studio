@@ -1,0 +1,32 @@
+ASCII VIDEO STUDIO v2.2 — INICIO RÁPIDO
+=======================================
+
+1) INSTALAR (una sola vez)
+   - Necesitas Python 3.10 o superior instalado.
+   - Doble clic en "instalar.bat".
+   - El instalador crea el entorno, instala dependencias y añade
+     accesos directos "Studio Hub" y "ASCII Video Studio" al escritorio.
+
+2) ABRIR
+   - "Studio Hub"  -> lanzador y componentes descargables.
+   - "ASCII Video Studio" -> app directa.
+   - También: iniciar.bat (app) o hub.bat (Hub).
+
+3) USAR
+   - Arrastra un video a la zona de entrada.
+   - Elige conjunto de caracteres, tema, color y ancho.
+   - PLAY reproduce en bucle continuo hasta que pauses.
+   - EXPORTAR genera un MP4 en la carpeta output.
+
+4) COMPONENTES
+   - En Studio Hub puedes instalar "Presets extra" y recompilar el
+     núcleo Rust si tienes Rust instalado. Los paquetes remotos se
+     leen desde catalog.json o desde una URL configurable.
+
+5) ATAJOS
+   Ctrl+O abrir video · Ctrl+P play/pausa · Ctrl+L bucle
+   Ctrl+E exportar · Ctrl+S salida · F11 pantalla completa
+   Ctrl++ / Ctrl+- tamaño de letra · Esc salir de pantalla completa/pausar
+
+Si algo falla, abre una consola en esta carpeta y ejecuta:
+   .venv\Scripts\python.exe main.py

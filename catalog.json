@@ -1,0 +1,39 @@
+{
+  "hub_version": "2.2",
+  "catalog_url": "",
+  "apps": [
+    {
+      "id": "ascii",
+      "name": "ASCII Video Studio",
+      "version": "2.2",
+      "description": "Convierte video en arte ASCII animado, con temas, presets, bucle continuo y exportación MP4.",
+      "check": "main.py",
+      "entry": "main.py"
+    }
+  ],
+  "packages": [
+    {
+      "id": "presets_extra",
+      "name": "Presets extra de caracteres",
+      "version": "1.0",
+      "description": "Retro, neón, punticos, bloques suaves, líneas y ASCII puro. Se instalan en presets/charsets y aparecen en el selector de la app.",
+      "kind": "charsets",
+      "url": "",
+      "bundled": "presets/packs/pack_presets_extra.zip",
+      "target": "presets/charsets",
+      "check": "retro.txt"
+    },
+    {
+      "id": "rust_engine",
+      "name": "Núcleo Rust (aceleración)",
+      "version": "0.1",
+      "description": "Render nativo ~10× más rápido que NumPy. Si no está, la app usa el motor de respaldo automáticamente.",
+      "kind": "engine",
+      "url": "",
+      "bundled": "core/ascii_engine.dll",
+      "target": "core",
+      "check": "ascii_engine.dll",
+      "build": "rust/build_engine.py"
+    }
+  ]
+}
