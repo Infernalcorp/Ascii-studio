@@ -20,12 +20,13 @@ from core.ascii_converter import AsciiConverter
 from core.colorizer import Colorizer
 from core.renderer import FrameRenderer
 from core.segmentation import Segmenter
-from core.video_reader import VideoReader
+from core.video_reader import VideoReader, is_image_file, read_image
 from core.worker import ExportWorker
 from ui.theme import THEMES, build_stylesheet, set_active
 from ui.widgets import (
     AsciiProgressBar, ColorButton, DropArea, FileRow, PreviewPanel,
-    SectionLabel, SimpleButton, SliderRow, VIDEO_FILTER, VIDEO_SUFFIXES,
+    SectionLabel, SimpleButton, SliderRow, VIDEO_FILTER, MEDIA_SUFFIXES,
+    IMAGE_SUFFIXES, IMAGE_OUTPUT_FILTER, VIDEO_OUTPUT_FILTER,
 )
 from utils.helpers import PALETTES, format_time
 from utils.presets import all_presets
@@ -426,7 +427,7 @@ class MainWindow(QMainWindow):
         if self.video_path:
             start_dir = str(Path(self.video_path).parent)
         path, _ = QFileDialog.getOpenFileName(
-            self, "Elige un video", start_dir, VIDEO_FILTER
+            self, "Elige un video o una imagen", start_dir, VIDEO_FILTER
         )
         if path:
             self.drop_area.set_path(path)
@@ -513,6 +514,7 @@ class MainWindow(QMainWindow):
     def _load_video(self, path: str) -> None:
         try:
             reader = VideoReader(path)
+            image_input = is_image_file(path)
             info = {
                 "fps": reader.fps,
                 "width": reader.ancho,
@@ -522,7 +524,7 @@ class MainWindow(QMainWindow):
             }
             reader.liberar()
         except Exception as exc:
-            QMessageBox.critical(self, "Error al abrir video", str(exc))
+            QMessageBox.critical(self, "Error al abrir archivo", str(exc))
             return
 
         self._stop_playback()
@@ -540,10 +542,22 @@ class MainWindow(QMainWindow):
         self.slider_frame.blockSignals(False)
         self._update_time_labels(0)
         self.progress.reset()
-        self._status(
-            f"video cargado · {info['width']}x{info['height']} · "
-            f"{info['fps']:.1f} fps · {format_time(info['duration'])}"
-        )
+        if image_input:
+            self.output_row.set_filter(IMAGE_OUTPUT_FILTER)
+            if not Path(self.output_row.path() or "").suffix.lower() in IMAGE_SUFFIXES:
+                self.output_row.set_path("output/resultado.png")
+            self._status(
+                f"imagen cargada · {info['width']}x{info['height']} "
+                "· lista para convertir"
+            )
+        else:
+            self.output_row.set_filter(VIDEO_OUTPUT_FILTER)
+            if not (self.output_row.path() or "").lower().endswith(".mp4"):
+                self.output_row.set_path("output/resultado.mp4")
+            self._status(
+                f"video cargado · {info['width']}x{info['height']} · "
+                f"{info['fps']:.1f} fps · {format_time(info['duration'])}"
+            )
         self._render_preview(force=True)
 
     def _on_output_selected(self, path: str) -> None:
@@ -708,6 +722,11 @@ class MainWindow(QMainWindow):
         )
 
     def _get_frame(self, index: int):
+        if self.video_path and is_image_file(self.video_path):
+            try:
+                return read_image(self.video_path)
+            except Exception:
+                return None
         if self._cap is None or self._cap_path != self.video_path:
             self._release_capture()
             self._cap = cv2.VideoCapture(self.video_path)
@@ -911,7 +930,7 @@ class MainWindow(QMainWindow):
     def dropEvent(self, e) -> None:  # noqa: N802
         for url in e.mimeData().urls():
             path = url.toLocalFile()
-            if Path(path).suffix.lower() in VIDEO_SUFFIXES:
+            if Path(path).suffix.lower() in MEDIA_SUFFIXES:
                 self.drop_area.set_path(path)
                 self._load_video(path)
                 break

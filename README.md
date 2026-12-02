@@ -71,7 +71,9 @@ Lanzadores incluidos:
 
 ## 🎮 Uso
 
-1. Arrastra el video a la zona `[+] ARRASTRA TU VIDEO AQUI` (o `Ctrl+O`).
+1. Arrastra un video o una imagen a la zona `[+] ARRASTRA TU VIDEO O IMAGEN AQUI` (o `Ctrl+O`).
+   - Videos admitidos: MP4, MOV, AVI, MKV, WEBM y GIF.
+   - Imágenes admitidas: PNG, JPG/JPEG, BMP, TIFF y WEBP.
 2. Elige **conjunto de caracteres**, **ancho**, **modo de color** y **paleta**.
 3. Pulsa **▶ PLAY**: se reproduce en bucle hasta que pauses.
 4. Cambia la **vista** a «Máscara de silueta» para afinar la segmentación.

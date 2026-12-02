@@ -12,7 +12,11 @@ from PyQt6.QtWidgets import (
 from ui.theme import active as active_theme
 
 VIDEO_SUFFIXES = {".mp4", ".mov", ".avi", ".mkv", ".webm", ".gif", ".m4v"}
-VIDEO_FILTER = "Videos (*.mp4 *.mov *.avi *.mkv *.webm *.gif *.m4v)"
+IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff", ".webp"}
+MEDIA_SUFFIXES = VIDEO_SUFFIXES | IMAGE_SUFFIXES
+VIDEO_FILTER = "Videos e imágenes (*.mp4 *.mov *.avi *.mkv *.webm *.gif *.m4v *.png *.jpg *.jpeg *.bmp *.tif *.tiff *.webp)"
+VIDEO_OUTPUT_FILTER = "Video MP4 (*.mp4);;Todos (*)"
+IMAGE_OUTPUT_FILTER = "Imagen PNG (*.png);;JPEG (*.jpg);;BMP (*.bmp);;Todos (*)"
 
 
 def _c(key: str) -> QColor:
@@ -64,7 +68,7 @@ class DropArea(QWidget):
     # --- Drag & drop ---
     @staticmethod
     def _is_video(path: str) -> bool:
-        return Path(path).suffix.lower() in VIDEO_SUFFIXES
+        return Path(path).suffix.lower() in MEDIA_SUFFIXES
 
     def dragEnterEvent(self, e) -> None:  # noqa: N802
         urls = e.mimeData().urls()
@@ -116,9 +120,9 @@ class DropArea(QWidget):
                      ("clic para cambiar", _c("dim"))]
         else:
             lines = [
-                ("[+] ARRASTRA TU VIDEO AQUI", _c("fg")),
+                ("[+] ARRASTRA TU VIDEO O IMAGEN AQUI", _c("fg")),
                 ("o haz clic para elegir", _c("dim")),
-                ("mp4 · mov · avi · mkv · webm · gif", _c("dim")),
+                ("mp4 · mov · avi · mkv · webm · gif · png · jpg", _c("dim")),
             ]
 
         total_h = len(lines) * fm.height()
@@ -181,6 +185,9 @@ class FileRow(QWidget):
         self.lbl.setText(path)
         self.lbl.setToolTip(path)
         self.file_selected.emit(path)
+
+    def set_filter(self, file_filter: str) -> None:
+        self._file_filter = file_filter
 
     def path(self) -> Optional[str]:
         return self._path
