@@ -51,6 +51,7 @@ jobs:
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('ascii-v{0}', inputs.version) }}
           files: out/*.zip
           generate_release_notes: true
 
@@ -58,11 +59,14 @@ jobs:
       # Infernalcorp/infernal-studio). Sin el, la release se publica igual
       # y el catálogo se puede actualizar a mano.
       - name: Update catalog
-        if: ${{ secrets.CATALOG_TOKEN != '' }}
         shell: pwsh
         env:
           CATALOG_TOKEN: ${{ secrets.CATALOG_TOKEN }}
         run: |
+          if (-not $env:CATALOG_TOKEN) {
+            Write-Host "CATALOG_TOKEN no configurado; se omite la actualizacion del catalogo."
+            exit 0
+          }
           git clone "https://x-access-token:$env:CATALOG_TOKEN@github.com/Infernalcorp/infernal-studio.git" catalog-repo
           cd catalog-repo
           git config user.name "Infernal Bot"
