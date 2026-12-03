@@ -1,0 +1,86 @@
+name: Release ASCII Video Studio
+
+on:
+  push:
+    tags:
+      - "ascii-v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version X.Y.Z"
+        required: true
+        default: "2.2.0"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install PyQt6 opencv-python numpy Pillow tqdm pyinstaller
+
+      - name: Build portable app
+        run: python -m PyInstaller --noconfirm --clean ASCIIVideoStudio.spec
+
+      - name: Package ZIP
+        shell: pwsh
+        run: |
+          $ref = "${{ github.ref_name }}"
+          if ($ref -like "ascii-v*") {
+            $version = $ref.Substring(7)
+          } else {
+            $version = "${{ inputs.version }}"
+          }
+          $name = "ASCIIVideoStudio-$version-windows-x64"
+          New-Item -ItemType Directory -Force -Path out | Out-Null
+          Copy-Item "dist/ASCII Video Studio" "out/$name" -Recurse
+          Compress-Archive -Path "out/$name" -DestinationPath "out/$name.zip" -CompressionLevel Optimal
+          "ZIP_NAME=$name.zip" >> $env:GITHUB_ENV
+          "APP_VERSION=$version" >> $env:GITHUB_ENV
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: out/*.zip
+          generate_release_notes: true
+
+      # Requiere un secret CATALOG_TOKEN (PAT con contents:write en
+      # Infernalcorp/infernal-studio). Sin el, la release se publica igual
+      # y el catálogo se puede actualizar a mano.
+      - name: Update catalog
+        if: ${{ secrets.CATALOG_TOKEN != '' }}
+        shell: pwsh
+        env:
+          CATALOG_TOKEN: ${{ secrets.CATALOG_TOKEN }}
+        run: |
+          git clone "https://x-access-token:$env:CATALOG_TOKEN@github.com/Infernalcorp/infernal-studio.git" catalog-repo
+          cd catalog-repo
+          git config user.name "Infernal Bot"
+          git config user.email "bot@infernal.studio"
+          $url = "https://github.com/Infernalcorp/Ascii-studio/releases/download/${{ github.ref_name }}/$env:ZIP_NAME"
+          cargo run -p infernal-cli -- catalog add `
+            --catalog catalog/catalog.json `
+            --id ascii-video `
+            --name "ASCII Video Studio" `
+            --version "$env:APP_VERSION" `
+            --description "Convierte video en arte ASCII animado con temas, presets y exportacion MP4." `
+            --subtitle "VIDEO A ASCII" `
+            --repo "https://github.com/Infernalcorp/Ascii-studio" `
+            --entrypoint "ASCII Video Studio.exe" `
+            --zip "../out/$env:ZIP_NAME" `
+            --url "$url" `
+            --logo-file "assets/logos/ascii-video.txt" `
+            --changelog "Actualizacion automatica desde el repositorio."
+          git add catalog/catalog.json
+          git commit -m "catalog: ASCII Video Studio $env:APP_VERSION"
+          git push

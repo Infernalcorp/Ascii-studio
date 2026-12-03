@@ -1,4 +1,5 @@
 """Conjuntos de caracteres ASCII y carga de presets de usuario."""
+import sys
 from pathlib import Path
 from typing import Dict, Tuple
 
@@ -41,8 +42,12 @@ DEFAULT_PRESET = "clasico"
 
 
 def user_presets_dir(project_root: Path | None = None) -> Path:
-    root = project_root or Path(__file__).resolve().parent.parent
-    return root / "presets" / "charsets"
+    if project_root is None:
+        if getattr(sys, "frozen", False):
+            project_root = Path(sys.executable).resolve().parent
+        else:
+            project_root = Path(__file__).resolve().parent.parent
+    return project_root / "presets" / "charsets"
 
 
 def load_user_presets(directory: Path | None = None) -> Dict[str, Tuple[str, str]]:

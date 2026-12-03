@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import ctypes
+import sys
 from pathlib import Path
 from typing import Optional, Tuple
 
@@ -53,15 +54,20 @@ def load_engine() -> Optional[RustEngine]:
     if _checked:
         return _engine
     _checked = True
-    base = Path(__file__).resolve().parent
-    for name in _NAMES:
-        candidate = base / name
-        if candidate.exists():
-            try:
-                _engine = RustEngine(candidate)
-                return _engine
-            except OSError as exc:
-                _error = str(exc)
+    bases = [Path(__file__).resolve().parent]
+    if getattr(sys, "frozen", False):
+        exe_dir = Path(sys.executable).resolve().parent
+        meipass = Path(getattr(sys, "_MEIPASS", exe_dir))
+        bases = [exe_dir / "core", meipass / "core", exe_dir, meipass] + bases
+    for base in bases:
+        for name in _NAMES:
+            candidate = base / name
+            if candidate.exists():
+                try:
+                    _engine = RustEngine(candidate)
+                    return _engine
+                except OSError as exc:
+                    _error = str(exc)
     return _engine
 
 
