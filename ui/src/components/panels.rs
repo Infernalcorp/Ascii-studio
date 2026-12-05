@@ -40,6 +40,7 @@ pub fn SidePanels() -> impl IntoView {
                 {tab_button(&ctx, PanelTab::Adjust, "Ajustes", "sliders")}
                 {tab_button(&ctx, PanelTab::History, "Historial", "history")}
                 {tab_button(&ctx, PanelTab::Export, "Exportar", "download")}
+                {tab_button(&ctx, PanelTab::Video, "Vídeo", "film")}
             </div>
             <div class="panel-scroll">
                 {move || {
@@ -49,6 +50,7 @@ pub fn SidePanels() -> impl IntoView {
                         PanelTab::Adjust => view! { <AdjustPanel/> }.into_view(),
                         PanelTab::History => view! { <HistoryPanel/> }.into_view(),
                         PanelTab::Export => view! { <ExportPanel/> }.into_view(),
+                        PanelTab::Video => view! { <VideoPanel/> }.into_view(),
                     }
                 }}
             </div>
@@ -504,6 +506,126 @@ fn HistoryPanel() -> impl IntoView {
         }
     };
     view! { {list} }
+}
+
+#[component]
+fn VideoPanel() -> impl IntoView {
+    let ctx = use_context::<Ctx>().expect("ctx");
+    let ver = ctx.ver;
+
+    let ctx_info = ctx.clone();
+    let info = move || {
+        let _ = ver.get();
+        ctx_info.read(|ed| match &ed.video {
+            Some(v) => format!(
+                "{} · {}×{} celdas · {} fotogramas · {:.0} fps",
+                v.name,
+                v.cols,
+                v.rows,
+                v.frames.len(),
+                v.fps
+            ),
+            None => {
+                "Sin vídeo. Abre un MP4 o WebM local: se decodifica dentro de la app, sin ffmpeg."
+                    .to_string()
+            }
+        })
+    };
+
+    let ctx_frame = ctx.clone();
+    let frame_value = move || {
+        let _ = ver.get();
+        ctx_frame.read(|ed| ed.video_frame as i32)
+    };
+    let ctx_max = ctx.clone();
+    let frame_max = move || {
+        let _ = ver.get();
+        ctx_max
+            .read(|ed| ed.video_len().saturating_sub(1) as i32)
+            .max(0)
+    };
+    let ctx_counter = ctx.clone();
+    let counter = move || {
+        let _ = ver.get();
+        ctx_counter.read(|ed| format!("{} / {}", ed.video_frame + 1, ed.video_len().max(1)))
+    };
+
+    let loop_now = ctx.read(|ed| ed.video_loop);
+    let speed_now = ctx.read(|ed| ed.video_speed);
+    let speed_index = (speed_now * 100.0).round() as i32;
+
+    let ctx_open = ctx.clone();
+    let ctx_toggle = ctx.clone();
+    let ctx_label = ctx.clone();
+    let ctx_stop = ctx.clone();
+    let ctx_gif = ctx.clone();
+    let ctx_seek = ctx.clone();
+
+    view! {
+        <div class="panel-content">
+            <div class="panel-section">
+                <div class="section-head"><span>"Vídeo"</span></div>
+                <button class="btn primary full" on:click=move |_| actions::exec(&ctx_open, Command::OpenVideo)>
+                    {icon("film")}
+                    <span>"Abrir vídeo…"</span>
+                </button>
+                <div class="section-note">{info}</div>
+                <div class="section-note">
+                    "Se capturan hasta 180 fotogramas a 10 fps con el motor ASCII actual. Ajusta columnas, glifos y color antes de abrir el vídeo."
+                </div>
+            </div>
+            <div class="panel-section">
+                <div class="section-head"><span>"Reproducción"</span></div>
+                <div class="export-grid">
+                    <button class="btn small" on:click=move |_| actions::exec(&ctx_toggle, Command::VideoPlayPause)>
+                        {move || {
+                            let _ = ver.get();
+                            if ctx_label.read(|ed| ed.video_playing) { "Pausar" } else { "Reproducir" }
+                        }}
+                    </button>
+                    <button class="btn small" on:click=move |_| actions::exec(&ctx_stop, Command::VideoStop)>
+                        "Detener"
+                    </button>
+                </div>
+                <label class="ctl ctl-slider" title="Fotograma">
+                    <span class="ctl-label">"Fotograma"</span>
+                    <input
+                        type="range"
+                        min="0"
+                        max=move || frame_max().to_string()
+                        prop:value=move || frame_value().to_string()
+                        on:input=move |ev| {
+                            if let Ok(v) = event_target_value(&ev).parse::<usize>() {
+                                ctx_seek.with(|ed| {
+                                    ed.pause_video();
+                                    ed.apply_video_frame(v);
+                                });
+                            }
+                        }
+                    />
+                    <span class="ctl-value">{counter}</span>
+                </label>
+                {check_box(&ctx, "Bucle", loop_now, |ed, v| ed.video_loop = v)}
+                {select_field(
+                    &ctx,
+                    "Velocidad",
+                    vec![("0.5×", 50), ("1×", 100), ("1.5×", 150), ("2×", 200)],
+                    speed_index,
+                    |ed, v| ed.video_speed = v as f32 / 100.0,
+                )}
+            </div>
+            <div class="panel-section">
+                <div class="section-head"><span>"Exportar"</span></div>
+                <button class="btn primary full" on:click=move |_| actions::exec(&ctx_gif, Command::VideoExportGif)>
+                    {icon("download")}
+                    <span>"GIF animado"</span>
+                </button>
+                <div class="section-note">
+                    "El GIF usa todos los fotogramas capturados. PNG, TXT, HTML, SVG y ANSI exportan el fotograma actual."
+                </div>
+            </div>
+        </div>
+    }
 }
 
 #[component]

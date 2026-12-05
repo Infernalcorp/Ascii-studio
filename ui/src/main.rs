@@ -1,4 +1,4 @@
-//! ASCII Studio 3.0 — editor profesional de arte ASCII.
+//! ASCII Studio 3.1 — editor profesional de arte ASCII para imagen y vídeo.
 //!
 //! Toda la lógica vive en Rust: motor de conversión, modelo de celdas/capas,
 //! selecciones, historial y exportadores. La UI es Leptos CSR y dibuja con
@@ -18,6 +18,7 @@ mod io;
 mod model;
 mod render;
 mod tools;
+mod video;
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -332,6 +333,21 @@ fn App() -> impl IntoView {
         }
     };
 
+    let ctx_video = ctx.clone();
+    let on_video = move |ev: web_sys::Event| {
+        if let Some(input) = ev
+            .target()
+            .and_then(|t| t.dyn_into::<HtmlInputElement>().ok())
+        {
+            if let Some(files) = input.files() {
+                if let Some(file) = files.get(0) {
+                    handle_file(&ctx_video, file);
+                }
+            }
+            input.set_value("");
+        }
+    };
+
     view! {
         <div class="app">
             <MenuBar/>
@@ -345,6 +361,7 @@ fn App() -> impl IntoView {
             <Modals/>
             <input id="file-image" class="file-input" type="file" accept="image/*" on:change=on_image/>
             <input id="file-project" class="file-input" type="file" accept=".json,.ascs,application/json" on:change=on_project/>
+            <input id="file-video" class="file-input" type="file" accept="video/*,.mp4,.webm,.mov,.m4v,.mkv,.ogv" on:change=on_video/>
         </div>
     }
 }

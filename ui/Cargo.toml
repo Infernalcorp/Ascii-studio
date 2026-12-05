@@ -1,8 +1,8 @@
 [package]
 name = "ascii-studio-ui"
-version = "3.0.0"
+version = "3.1.0"
 edition = "2021"
-description = "ASCII Studio 3.0 — editor profesional de arte ASCII"
+description = "ASCII Studio 3.1 — editor profesional de arte ASCII para imagen y vídeo"
 
 [dependencies]
 leptos = { version = "0.6", features = ["csr"] }
@@ -13,6 +13,7 @@ wasm-bindgen = "0.2"
 wasm-bindgen-futures = "0.4"
 js-sys = "0.3"
 base64 = "0.22"
+gif = "0.13"
 gloo-timers = { version = "0.3", features = ["futures"] }
 
 [dependencies.web-sys]
@@ -40,8 +41,10 @@ features = [
   "HtmlElement",
   "HtmlImageElement",
   "HtmlInputElement",
+  "HtmlMediaElement",
   "HtmlSelectElement",
   "HtmlTextAreaElement",
+  "HtmlVideoElement",
   "ImageData",
   "KeyboardEvent",
   "Location",

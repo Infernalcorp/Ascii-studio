@@ -1,8 +1,8 @@
 [package]
 name = "ascii-studio"
-version = "3.0.0"
+version = "3.1.0"
 edition = "2021"
-description = "ASCII Studio 3.0 — editor profesional de arte ASCII"
+description = "ASCII Studio 3.1 — editor profesional de arte ASCII para imagen y vídeo"
 authors = ["Infernal Studio"]
 
 [features]

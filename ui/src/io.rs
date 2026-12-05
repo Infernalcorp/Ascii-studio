@@ -8,12 +8,21 @@ use wasm_bindgen::prelude::*;
 use wasm_bindgen::JsCast;
 use web_sys::{
     Blob, BlobPropertyBag, CanvasRenderingContext2d, File, FileReader, HtmlCanvasElement,
-    HtmlImageElement, ImageData,
+    HtmlImageElement, HtmlVideoElement, ImageData,
 };
 
 use crate::editor::Editor;
 use crate::engine::{self, ImportSettings};
 use crate::model::{Cell, Doc};
+use crate::video::VideoClip;
+
+/// Fotogramas máximos que se capturan de un vídeo. Suficiente para un clip
+/// corto sin disparar el uso de memoria del WebAssembly.
+const MAX_VIDEO_FRAMES: usize = 180;
+/// Ancho máximo al que se rasteriza el vídeo antes de convertirlo a ASCII.
+const MAX_CAPTURE_WIDTH: f64 = 720.0;
+
+type ProgressFn = Rc<RefCell<Box<dyn FnMut(usize, usize)>>>;
 
 pub const APP_ID: &str = "infernal-ascii-studio";
 
@@ -181,6 +190,202 @@ pub fn load_image(
     img.set_onerror(Some(err.as_ref().unchecked_ref()));
     err.forget();
     img.set_src(&url);
+}
+
+/// Carga un vídeo local, lo decodifica con `<video>` + canvas y devuelve todos
+/// sus fotogramas convertidos a celdas ASCII. No usa ffmpeg: WebView2 decodifica
+/// los formatos que soporta Windows (H.264/MP4, WebM/VP9, etc.).
+pub fn load_video(
+    file: File,
+    settings: &ImportSettings,
+    aspect: f32,
+    fps: f64,
+    on_progress: impl FnMut(usize, usize) + 'static,
+    cb: impl FnOnce(Result<VideoClip, String>) + 'static,
+) {
+    let name = file.name();
+    let Some(doc) = document() else {
+        cb(Err("Sin documento".into()));
+        return;
+    };
+    let blob: &Blob = file.unchecked_ref();
+    let Ok(url) = web_sys::Url::create_object_url_with_blob(blob) else {
+        cb(Err("No se pudo leer el archivo".into()));
+        return;
+    };
+    let Ok(el) = doc.create_element("video") else {
+        cb(Err("No se pudo crear el reproductor".into()));
+        return;
+    };
+    let Ok(video) = el.dyn_into::<HtmlVideoElement>() else {
+        cb(Err("No se pudo crear el reproductor".into()));
+        return;
+    };
+    video.set_muted(true);
+    video.set_preload("auto");
+    video.set_src(&url);
+    video.style().set_property("position", "fixed").ok();
+    video.style().set_property("left", "-10000px").ok();
+    video.style().set_property("top", "0").ok();
+    video.style().set_property("width", "2px").ok();
+    if let Some(body) = doc.body() {
+        body.append_child(&video).ok();
+    }
+
+    let settings = settings.clone();
+    let progress: ProgressFn = Rc::new(RefCell::new(Box::new(on_progress)));
+    let done = Rc::new(RefCell::new(Some(cb)));
+
+    let video_meta = video.clone();
+    let url_meta = url.clone();
+    let done_meta = done.clone();
+    let progress_meta = progress.clone();
+    let on_meta = Closure::once(move || {
+        if done_meta.borrow().is_none() {
+            return;
+        }
+        let video = video_meta.clone();
+        let url = url_meta.clone();
+        let done = done_meta.clone();
+        let progress = progress_meta.clone();
+        wasm_bindgen_futures::spawn_local(async move {
+            let result =
+                capture_video_frames(&video, &name, &settings, aspect, fps, progress).await;
+            cleanup_video(&video, &url);
+            if let Some(cb) = done.borrow_mut().take() {
+                cb(result);
+            }
+        });
+    });
+    video.set_onloadedmetadata(Some(on_meta.as_ref().unchecked_ref()));
+    on_meta.forget();
+
+    let video_err = video.clone();
+    let url_err = url.clone();
+    let done_err = done;
+    let on_err = Closure::once(move || {
+        if done_err.borrow().is_none() {
+            return;
+        }
+        cleanup_video(&video_err, &url_err);
+        if let Some(cb) = done_err.borrow_mut().take() {
+            cb(Err(
+                "No se pudo decodificar el vídeo. Prueba con MP4 (H.264) o WebM.".into(),
+            ));
+        }
+    });
+    video.set_onerror(Some(on_err.as_ref().unchecked_ref()));
+    on_err.forget();
+}
+
+async fn capture_video_frames(
+    video: &HtmlVideoElement,
+    name: &str,
+    settings: &ImportSettings,
+    aspect: f32,
+    fps: f64,
+    progress: ProgressFn,
+) -> Result<VideoClip, String> {
+    let duration = video.duration();
+    if !duration.is_finite() || duration <= 0.0 {
+        return Err("El vídeo no tiene una duración válida".into());
+    }
+    let vw = video.video_width();
+    let vh = video.video_height();
+    if vw == 0 || vh == 0 {
+        return Err("El vídeo no tiene imagen decodificable".into());
+    }
+
+    let fps = fps.clamp(2.0, 30.0);
+    let total = ((duration * fps).floor() as usize).clamp(1, MAX_VIDEO_FRAMES);
+
+    let mut settings = settings.clone();
+    settings.columns = settings.columns.clamp(20, 160);
+
+    let scale = (MAX_CAPTURE_WIDTH / vw as f64).min(1.0);
+    let cw = ((vw as f64 * scale).round() as u32).max(2);
+    let ch = ((vh as f64 * scale).round() as u32).max(2);
+
+    let Some(doc) = document() else {
+        return Err("Sin documento".into());
+    };
+    let canvas = doc
+        .create_element("canvas")
+        .map_err(|_| "No se pudo crear el lienzo".to_string())?;
+    let canvas: HtmlCanvasElement = canvas.unchecked_into();
+    canvas.set_width(cw);
+    canvas.set_height(ch);
+    let ctx = canvas
+        .get_context("2d")
+        .ok()
+        .flatten()
+        .and_then(|c| c.dyn_into::<CanvasRenderingContext2d>().ok())
+        .ok_or("No hay contexto 2D")?;
+
+    let glyphs = engine::GlyphSet::build(&engine::charset_chars(&settings));
+    let mut frames: Vec<Vec<Cell>> = Vec::with_capacity(total);
+    let (mut cols, mut rows) = (0usize, 0usize);
+    for i in 0..total {
+        let t = (i as f64 / fps).min((duration - 0.001).max(0.0));
+        video.set_current_time(t);
+        wait_video_seek(video).await;
+        ctx.draw_image_with_html_video_element_and_dw_and_dh(video, 0.0, 0.0, cw as f64, ch as f64)
+            .map_err(|_| "No se pudo dibujar el fotograma".to_string())?;
+        let data = ctx
+            .get_image_data(0.0, 0.0, cw as f64, ch as f64)
+            .map_err(|_| "No se pudieron leer los píxeles".to_string())?;
+        let converted = engine::convert_image(&data, &settings, &glyphs, aspect);
+        if converted.cells.is_empty() {
+            continue;
+        }
+        cols = converted.cols;
+        rows = converted.rows;
+        frames.push(converted.cells);
+        if let Ok(mut progress) = progress.try_borrow_mut() {
+            (*progress)(i + 1, total);
+        }
+    }
+    if frames.is_empty() {
+        return Err("No se pudo capturar ningún fotograma".into());
+    }
+    Ok(VideoClip {
+        name: video_base_name(name),
+        cols,
+        rows,
+        fps,
+        duration,
+        frames,
+    })
+}
+
+/// Espera a que el `seek` del vídeo termine y haya un fotograma decodificado.
+async fn wait_video_seek(video: &HtmlVideoElement) {
+    gloo_timers::future::TimeoutFuture::new(10).await;
+    for _ in 0..240 {
+        if !video.seeking() && video.ready_state() >= 2 {
+            break;
+        }
+        gloo_timers::future::TimeoutFuture::new(16).await;
+    }
+    // Un pequeño margen para que el códec pinte el fotograma solicitado.
+    gloo_timers::future::TimeoutFuture::new(20).await;
+}
+
+fn cleanup_video(video: &HtmlVideoElement, url: &str) {
+    let _ = video.pause();
+    video.set_src("");
+    if let Some(body) = document().and_then(|d| d.body()) {
+        body.remove_child(video.unchecked_ref()).ok();
+    }
+    let _ = web_sys::Url::revoke_object_url(url);
+}
+
+fn video_base_name(name: &str) -> String {
+    let file = name.rsplit(['/', '\\']).next().unwrap_or("video");
+    match file.rsplit_once('.') {
+        Some((stem, _)) if !stem.is_empty() => stem.to_string(),
+        _ => "video".to_string(),
+    }
 }
 
 pub fn read_project(file: File, cb: impl FnOnce(Result<ProjectFile, String>) + 'static) {
@@ -434,6 +639,57 @@ pub fn export_png(
         download_bytes(&name, "image/png", &bytes);
         cb(Ok(()));
     });
+}
+
+/// Exporta todos los fotogramas del vídeo como GIF animado. La escala se elige
+/// para que el GIF no supere ~560 px de ancho.
+pub fn export_gif(ed: &Editor) -> Result<String, String> {
+    let clip = ed.video.as_ref().ok_or("No hay vídeo cargado")?;
+    if clip.frames.is_empty() {
+        return Err("El vídeo no tiene fotogramas".into());
+    }
+    let base_w = clip.cols * engine::GW;
+    let scale = (560usize / base_w.max(1)).clamp(1, 2) as u32;
+    let width = (base_w * scale as usize).max(1) as u16;
+    let height = (clip.rows * engine::GH * scale as usize).max(1) as u16;
+    let delay = ((100.0 / clip.fps.max(1.0)).round() as u16).max(2);
+
+    let mut out: Vec<u8> = Vec::new();
+    {
+        let mut encoder =
+            gif::Encoder::new(&mut out, width, height, &[]).map_err(|e| format!("GIF: {e}"))?;
+        encoder
+            .set_repeat(gif::Repeat::Infinite)
+            .map_err(|e| format!("GIF: {e}"))?;
+        for cells in &clip.frames {
+            let mut doc = Doc::new(clip.cols, clip.rows);
+            doc.bg = ed.import.bg;
+            if let Some(layer) = doc.active_layer_mut() {
+                layer.cells = cells.clone();
+            }
+            let canvas = crate::render::render_doc_canvas(&doc, scale, false)
+                .ok_or("No se pudo dibujar un fotograma")?;
+            let ctx = canvas
+                .get_context("2d")
+                .ok()
+                .flatten()
+                .and_then(|c| c.dyn_into::<CanvasRenderingContext2d>().ok())
+                .ok_or("No hay contexto 2D")?;
+            let data = ctx
+                .get_image_data(0.0, 0.0, width as f64, height as f64)
+                .map_err(|_| "No se pudieron leer los píxeles del GIF".to_string())?;
+            let mut rgba = data.data();
+            let mut frame = gif::Frame::from_rgba_speed(width, height, &mut rgba, 30);
+            frame.delay = delay;
+            encoder
+                .write_frame(&frame)
+                .map_err(|e| format!("GIF: {e}"))?;
+        }
+    }
+
+    let name = format!("{}.gif", safe_name(&clip.name));
+    download_bytes(&name, "image/gif", &out);
+    Ok(name)
 }
 
 fn canvas_to_png(canvas: HtmlCanvasElement, cb: impl FnOnce(Vec<u8>) + 'static) {

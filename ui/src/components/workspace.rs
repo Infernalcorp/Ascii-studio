@@ -13,7 +13,17 @@ use crate::tools;
 pub fn handle_file(ctx: &Ctx, file: File) {
     let name = file.name();
     let lower = name.to_lowercase();
-    if lower.ends_with(".json") || lower.ends_with(".ascs") || lower.ends_with(".ascs.json") {
+    if lower.ends_with(".mp4")
+        || lower.ends_with(".webm")
+        || lower.ends_with(".mov")
+        || lower.ends_with(".m4v")
+        || lower.ends_with(".ogv")
+        || lower.ends_with(".avi")
+        || lower.ends_with(".mkv")
+    {
+        handle_video(ctx, file);
+    } else if lower.ends_with(".json") || lower.ends_with(".ascs") || lower.ends_with(".ascs.json")
+    {
         let ctx2 = ctx.clone();
         io::read_project(file, move |result| match result {
             Ok(project) => {
@@ -45,6 +55,34 @@ pub fn handle_file(ctx: &Ctx, file: File) {
             }
         });
     }
+}
+
+fn handle_video(ctx: &Ctx, file: File) {
+    let (settings, aspect, fps) = ctx.read(|ed| (ed.import.clone(), ed.doc.aspect, ed.video_fps));
+    ctx.with(|ed| ed.status = "Analizando vídeo…".into());
+
+    let ctx_progress = ctx.clone();
+    let ctx_done = ctx.clone();
+    io::load_video(
+        file,
+        &settings,
+        aspect,
+        fps,
+        move |done, total| {
+            ctx_progress.with(|ed| {
+                ed.status = format!("Analizando vídeo… {done}/{total} fotogramas");
+            });
+        },
+        move |result| match result {
+            Ok(clip) => {
+                ctx_done.with(|ed| ed.load_video_clip(clip));
+                ctx_done.fit();
+            }
+            Err(e) => {
+                ctx_done.with(|ed| ed.status = e);
+            }
+        },
+    );
 }
 
 #[component]

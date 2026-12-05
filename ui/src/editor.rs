@@ -14,6 +14,7 @@ use crate::engine::{
 };
 use crate::model::{Blend, Cell, Doc, History, Rgb, Selection, BLACK, WHITE};
 use crate::tools::{Tool, ToolOptions};
+use crate::video::VideoClip;
 
 pub const BASE_CW: f32 = 8.0;
 pub const BASE_CH: f32 = 12.0;
@@ -24,6 +25,7 @@ pub enum PanelTab {
     Adjust,
     History,
     Export,
+    Video,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -146,6 +148,13 @@ pub struct Editor {
     pub panning_space: bool,
     pub export_scale: u32,
     pub export_transparent: bool,
+    pub video: Option<VideoClip>,
+    pub video_frame: usize,
+    pub video_playing: bool,
+    pub video_loop: bool,
+    pub video_speed: f32,
+    pub video_fps: f64,
+    pub video_play_token: u64,
 }
 
 impl Editor {
@@ -176,6 +185,13 @@ impl Editor {
             panning_space: false,
             export_scale: 2,
             export_transparent: false,
+            video: None,
+            video_frame: 0,
+            video_playing: false,
+            video_loop: true,
+            video_speed: 1.0,
+            video_fps: 10.0,
+            video_play_token: 0,
         };
         ed.seed_welcome();
         ed
@@ -412,6 +428,67 @@ impl Editor {
 
     pub fn reconvert(&mut self) -> Result<(), String> {
         self.import_source(false)
+    }
+
+    pub fn video_len(&self) -> usize {
+        self.video.as_ref().map(|v| v.frames.len()).unwrap_or(0)
+    }
+
+    /// Sustituye el documento por el vídeo importado y muestra su primer frame.
+    pub fn load_video_clip(&mut self, clip: VideoClip) {
+        let name = clip.name.clone();
+        let cols = clip.cols.max(4);
+        let rows = clip.rows.max(4);
+        self.video = Some(clip);
+        self.video_frame = 0;
+        self.video_playing = false;
+        self.video_play_token = self.video_play_token.wrapping_add(1);
+        self.doc = Doc::new(cols, rows);
+        self.doc.name = name;
+        self.doc.bg = self.import.bg;
+        if let Some(layer) = self.doc.active_layer_mut() {
+            layer.name = "Vídeo".into();
+        }
+        self.history = History::new();
+        self.selection.reset(self.doc.width, self.doc.height);
+        self.show_welcome = false;
+        self.modal = Modal::None;
+        self.panel = PanelTab::Video;
+        self.apply_video_frame(0);
+        let frames = self.video_len();
+        self.status = format!(
+            "Vídeo cargado: {} fotogramas · {}×{} celdas",
+            frames, self.doc.width, self.doc.height
+        );
+    }
+
+    /// Copia el fotograma indicado al documento activo. Así la reproducción,
+    /// el zoom y todos los exportadores existentes funcionan sin cambios.
+    pub fn apply_video_frame(&mut self, index: usize) {
+        let Some(clip) = self.video.as_ref() else {
+            return;
+        };
+        if clip.frames.is_empty() {
+            return;
+        }
+        let index = index.min(clip.frames.len() - 1);
+        if self.doc.width != clip.cols || self.doc.height != clip.rows {
+            self.doc.resize(clip.cols, clip.rows);
+            self.selection.reset(clip.cols, clip.rows);
+        }
+        let cells = clip.frames[index].clone();
+        if self.doc.layers.is_empty() {
+            self.doc.add_layer("Vídeo");
+        }
+        if let Some(layer) = self.doc.active_layer_mut() {
+            layer.cells = cells;
+        }
+        self.video_frame = index;
+    }
+
+    pub fn pause_video(&mut self) {
+        self.video_playing = false;
+        self.video_play_token = self.video_play_token.wrapping_add(1);
     }
 
     pub fn delete_selection(&mut self) {

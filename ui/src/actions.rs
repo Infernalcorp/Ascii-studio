@@ -7,6 +7,9 @@ use crate::engine::PALETTES;
 use crate::io;
 use crate::model::Blend;
 
+use gloo_timers::future::TimeoutFuture;
+use wasm_bindgen_futures::spawn_local;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Command {
     NewDoc,
@@ -18,6 +21,10 @@ pub enum Command {
     ExportHtml,
     ExportSvg,
     ExportAnsi,
+    OpenVideo,
+    VideoPlayPause,
+    VideoStop,
+    VideoExportGif,
     ImportSettings,
     Reconvert,
     Undo,
@@ -62,6 +69,64 @@ pub fn exec(ctx: &Ctx, cmd: Command) {
     match cmd {
         Command::NewDoc => ctx.with(|ed| ed.modal = Modal::NewDoc),
         Command::OpenImage => click_input("file-image"),
+        Command::OpenVideo => click_input("file-video"),
+        Command::VideoPlayPause => {
+            let (has, playing) = ctx.read(|ed| (ed.video.is_some(), ed.video_playing));
+            if !has {
+                ctx.with(|ed| ed.status = "Abre un vídeo para reproducirlo".into());
+                return;
+            }
+            if playing {
+                ctx.with(|ed| {
+                    ed.pause_video();
+                    ed.status = "Vídeo en pausa".into();
+                });
+            } else {
+                let token = ctx.with(|ed| {
+                    if ed.video_frame + 1 >= ed.video_len() {
+                        ed.apply_video_frame(0);
+                    }
+                    ed.video_playing = true;
+                    ed.video_play_token = ed.video_play_token.wrapping_add(1);
+                    ed.status = "Reproduciendo vídeo".into();
+                    ed.video_play_token
+                });
+                start_video_playback(ctx.clone(), token);
+            }
+        }
+        Command::VideoStop => {
+            ctx.with(|ed| {
+                ed.pause_video();
+                if ed.video.is_some() {
+                    ed.apply_video_frame(0);
+                }
+                ed.status = "Vídeo detenido".into();
+            });
+        }
+        Command::VideoExportGif => {
+            if ctx.read(|ed| ed.video.is_none()) {
+                ctx.with(|ed| ed.status = "Abre un vídeo para exportar GIF".into());
+                return;
+            }
+            ctx.with(|ed| {
+                ed.pause_video();
+                ed.status = "Generando GIF animado…".into();
+            });
+            let ctx2 = ctx.clone();
+            leptos::set_timeout(
+                move || {
+                    let result = {
+                        let ed = ctx2.ed.borrow();
+                        io::export_gif(&ed)
+                    };
+                    ctx2.with(|ed| match result {
+                        Ok(name) => ed.status = format!("GIF exportado: {name}"),
+                        Err(e) => ed.status = format!("GIF: {e}"),
+                    });
+                },
+                std::time::Duration::from_millis(80),
+            );
+        }
         Command::OpenProject => click_input("file-project"),
         Command::SaveProject => {
             io::save_project(&ctx.ed.borrow());
@@ -307,6 +372,50 @@ pub fn exec(ctx: &Ctx, cmd: Command) {
         }
     }
     ctx.bump();
+}
+
+fn start_video_playback(ctx: Ctx, token: u64) {
+    spawn_local(async move {
+        loop {
+            let (playing, still, fps, speed) = ctx.read(|ed| {
+                (
+                    ed.video_playing,
+                    ed.video_play_token == token,
+                    ed.video.as_ref().map(|v| v.fps).unwrap_or(10.0),
+                    ed.video_speed.max(0.1) as f64,
+                )
+            });
+            if !playing || !still {
+                break;
+            }
+            let delay = (1000.0 / (fps * speed)).round().clamp(16.0, 4000.0) as u32;
+            TimeoutFuture::new(delay).await;
+
+            let mut finished = false;
+            ctx.with(|ed| {
+                if !ed.video_playing || ed.video_play_token != token {
+                    return;
+                }
+                let len = ed.video_len();
+                if len == 0 {
+                    ed.video_playing = false;
+                    return;
+                }
+                let next = ed.video_frame + 1;
+                if next < len {
+                    ed.apply_video_frame(next);
+                } else if ed.video_loop {
+                    ed.apply_video_frame(0);
+                } else {
+                    ed.video_playing = false;
+                    finished = true;
+                }
+            });
+            if finished {
+                break;
+            }
+        }
+    });
 }
 
 fn click_input(id: &str) {

@@ -79,6 +79,7 @@ pub fn MenuBar() -> impl IntoView {
     let file_items = vec![
         item(&ctx_file, "Nuevo documento…", "Ctrl+N", Command::NewDoc),
         item(&ctx_file, "Abrir imagen…", "Ctrl+O", Command::OpenImage),
+        item(&ctx_file, "Abrir vídeo…", "", Command::OpenVideo),
         item(
             &ctx_file,
             "Abrir proyecto…",
@@ -212,6 +213,26 @@ pub fn MenuBar() -> impl IntoView {
         item(&ctx_view, "Alejar", "Ctrl+-", Command::ZoomOut),
     ];
 
+    let ctx_video = ctx.clone();
+    let video_items = vec![
+        item(&ctx_video, "Abrir vídeo…", "", Command::OpenVideo),
+        sep(),
+        item(
+            &ctx_video,
+            "Reproducir / Pausar",
+            "",
+            Command::VideoPlayPause,
+        ),
+        item(&ctx_video, "Detener", "", Command::VideoStop),
+        sep(),
+        item(
+            &ctx_video,
+            "Exportar GIF animado",
+            "",
+            Command::VideoExportGif,
+        ),
+    ];
+
     let ctx_exp = ctx.clone();
     let export_items = vec![
         item(
@@ -224,6 +245,7 @@ pub fn MenuBar() -> impl IntoView {
         item(&ctx_exp, "HTML coloreado", "", Command::ExportHtml),
         item(&ctx_exp, "SVG vectorial", "", Command::ExportSvg),
         item(&ctx_exp, "ANSI para terminal", "", Command::ExportAnsi),
+        item(&ctx_exp, "GIF animado (vídeo)", "", Command::VideoExportGif),
         sep(),
         item(
             &ctx_exp,
@@ -251,6 +273,7 @@ pub fn MenuBar() -> impl IntoView {
     let menu_layer = menu_root("Capa", open, layer_items);
     let menu_sel = menu_root("Selección", open, sel_items);
     let menu_view = menu_root("Ver", open, view_items);
+    let menu_video = menu_root("Vídeo", open, video_items);
     let menu_exp = menu_root("Exportar", open, export_items);
     let menu_help = menu_root("Ayuda", open, help_items);
 
@@ -265,7 +288,7 @@ pub fn MenuBar() -> impl IntoView {
             <div class="brand">
                 <span class="brand-mark">{icon("sparkles")}</span>
                 <span class="brand-name">"ASCII STUDIO"</span>
-                <span class="brand-ver">"3.0"</span>
+                <span class="brand-ver">"3.1"</span>
             </div>
             <nav class="menus">
                 {menu_files}
@@ -274,6 +297,7 @@ pub fn MenuBar() -> impl IntoView {
                 {menu_layer}
                 {menu_sel}
                 {menu_view}
+                {menu_video}
                 {menu_exp}
                 {menu_help}
             </nav>

@@ -14,7 +14,7 @@ on:
       version:
         description: "Versión X.Y.Z"
         required: true
-        default: "3.0.0"
+        default: "3.1.0"
 
 permissions:
   contents: write
@@ -93,9 +93,9 @@ jobs:
           body: |
             ## ASCII Studio ${{ env.APP_VERSION }}
 
-            Editor profesional de imagen en arte ASCII: motor shape-match
-            calibrado, capas, selección por objeto, quitar fondo y exportación
-            a PNG, TXT, SVG, HTML y ANSI.
+            Editor profesional de arte ASCII para imagen y vídeo: motor shape-match
+            calibrado, capas, selección por objeto, quitar fondo, reproducción de
+            vídeo con GIF animado y exportación a PNG, TXT, SVG, HTML y ANSI.
 
             ### Descargas
 
@@ -131,15 +131,15 @@ jobs:
             --id ascii-studio `
             --name "ASCII Studio" `
             --version "$env:APP_VERSION" `
-            --description "Editor profesional de imagen en arte ASCII con capas, selección inteligente y exportación." `
-            --subtitle "IMAGEN A ASCII" `
+            --description "Editor profesional de arte ASCII para imagen y vídeo con capas, selección inteligente y exportación." `
+            --subtitle "IMAGEN + VÍDEO A ASCII" `
             --repo "https://github.com/Infernalcorp/Ascii-studio" `
             --entrypoint "ascii-studio.exe" `
             --icon "image" `
             --zip "../dist/$env:ZIP_NAME" `
             --url "$url" `
             --logo-file "assets/logos/ascii-studio.txt" `
-            --changelog "Editor de imagen: shape match, capas, selecciones y exportación."
+            --changelog "Vídeo MVP: importar MP4/WebM, reproducir con velocidad y bucle, exportar GIF animado y fotograma actual."
           git add catalog/catalog.json
           git commit -m "catalog: ASCII Studio $env:APP_VERSION"
           git push
