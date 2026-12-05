@@ -160,6 +160,23 @@ pub struct TimelineDrag {
     pub frame: usize,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PickerDrag {
+    Sv,
+    Hue,
+}
+
+pub struct ColorPicker {
+    pub label: String,
+    pub set: fn(&mut Editor, Rgb),
+    pub rgb: Rgb,
+    pub h: f32,
+    pub s: f32,
+    pub v: f32,
+    /// Tipo de arrastre y rectángulo del control (left, top, width, height).
+    pub drag: Option<(PickerDrag, f32, f32, f32, f32)>,
+}
+
 pub struct Editor {
     pub doc: Doc,
     pub selection: Selection,
@@ -169,6 +186,7 @@ pub struct Editor {
     pub toolbox: ToolboxState,
     pub toolbox_drag: Option<(f32, f32)>,
     pub timeline_drag: Option<TimelineDrag>,
+    pub picker: Option<ColorPicker>,
     pub anim_history: Vec<(String, AnimDoc)>,
     pub anim_future: Vec<(String, AnimDoc)>,
     pub opts: ToolOptions,
@@ -220,6 +238,7 @@ impl Editor {
             toolbox: ToolboxState::default(),
             toolbox_drag: None,
             timeline_drag: None,
+            picker: None,
             anim_history: Vec::new(),
             anim_future: Vec::new(),
             opts: ToolOptions::default(),
@@ -1268,6 +1287,77 @@ impl Editor {
         let frame = (ratio * (len.saturating_sub(1)) as f32).round() as usize;
         self.pause_anim();
         self.apply_anim_frame(frame);
+    }
+
+    // ---- Selector de color propio ------------------------------------
+
+    pub fn open_picker(&mut self, label: &str, rgb: Rgb, set: fn(&mut Editor, Rgb)) {
+        let (h, s, v) = engine::rgb_to_hsv(rgb);
+        self.picker = Some(ColorPicker {
+            label: label.to_string(),
+            set,
+            rgb,
+            h,
+            s,
+            v,
+            drag: None,
+        });
+    }
+
+    pub fn close_picker(&mut self) {
+        self.picker = None;
+    }
+
+    fn picker_apply(&mut self) {
+        let Some((h, s, v, set)) = self
+            .picker
+            .as_ref()
+            .map(|picker| (picker.h, picker.s, picker.v, picker.set))
+        else {
+            return;
+        };
+        let rgb = engine::hsv_to_rgb(h, s, v);
+        if let Some(picker) = self.picker.as_mut() {
+            picker.rgb = rgb;
+        }
+        set(self, rgb);
+    }
+
+    pub fn picker_set_sv(&mut self, s: f32, v: f32) {
+        if let Some(picker) = self.picker.as_mut() {
+            picker.s = s.clamp(0.0, 1.0);
+            picker.v = v.clamp(0.0, 1.0);
+        }
+        self.picker_apply();
+    }
+
+    pub fn picker_set_hue(&mut self, h: f32) {
+        if let Some(picker) = self.picker.as_mut() {
+            picker.h = h.rem_euclid(360.0);
+        }
+        self.picker_apply();
+    }
+
+    pub fn picker_set_rgb(&mut self, rgb: Rgb) {
+        let (h, s, v) = engine::rgb_to_hsv(rgb);
+        if let Some(picker) = self.picker.as_mut() {
+            picker.rgb = rgb;
+            picker.h = h;
+            picker.s = s;
+            picker.v = v;
+        }
+        self.picker_apply();
+    }
+
+    pub fn picker_drag_sv(&mut self, x: f32, y: f32, left: f32, top: f32, width: f32, height: f32) {
+        let s = ((x - left) / width.max(1.0)).clamp(0.0, 1.0);
+        let v = 1.0 - ((y - top) / height.max(1.0)).clamp(0.0, 1.0);
+        self.picker_set_sv(s, v);
+    }
+
+    pub fn picker_drag_hue(&mut self, x: f32, left: f32, width: f32) {
+        let h = ((x - left) / width.max(1.0)).clamp(0.0, 1.0) * 360.0;
+        self.picker_set_hue(h);
     }
 
     ///

@@ -79,3 +79,14 @@ texto o su área vacía.
 - Al entrar en modo animación el historial de imagen se reinicia (el documento
   pasa a ser una previsualización del proyecto).
 - Arrastrar keyframes en pantallas táctiles no está probado.
+
+## 3.4 — accesibilidad de entrada
+
+- **Selector de color propio**: se eliminó `<input type="color">` (diálogo
+  nativo de WebView2 que se cerraba al hacer clic). Nuevo overlay con área SV
+  arrastrable, matiz, hex y presets; verificado arrastrando con eventos de
+  puntero y comprobando el cambio de color en vivo.
+- **Welcome con vídeo**: botón «Abrir vídeo», texto de arrastre con MP4/WebM y
+  detección por extensión en `handle_file`.
+- **Rampas**: presets y preview en el modal de importación; el campo
+  personalizado ya existía y ahora es descubrible.

@@ -14,7 +14,7 @@ on:
       version:
         description: "Versión X.Y.Z"
         required: true
-        default: "3.3.0"
+        default: "3.4.0"
 
 permissions:
   contents: write
@@ -98,18 +98,20 @@ jobs:
             glifos que rotan y se mezclan, assets integrados y exportación a PNG,
             TXT, SVG, HTML, ANSI, GIF y WebM.
 
-            ### Novedades de la 3.3 «Forge»
+            ### Novedades de la 3.4
 
-            - **Iconos arreglados de raíz**: los SVG no incluían `path`, así que no
-              se dibujaba ninguno. Ahora toda la interfaz muestra sus iconos.
-            - **Caja de herramientas flotante**: arrastrable, acoplable, reordenable
-              con drag & drop, con densidad compacta/expandida y posición recordada.
-            - **Timeline y onion skin**: keyframes arrastrables, playhead, salto de
-              fotograma y fantasmas del frame anterior/siguiente.
-            - **Undo/redo de animación** y botones de export deshabilitados cuando no
-              hay objetos.
-            - **Auditoría de UI**: contraste corregido, botones sin icono o sin
-              tooltip eliminados y versión única desde `CARGO_PKG_VERSION`.
+            - **Selector de color propio**: área arrastrable de saturación/valor,
+              matiz, hex y presets. Se acabó el diálogo nativo que se cerraba.
+            - **Welcome con «Abrir vídeo»**: imagen, vídeo, documento nuevo y
+              atajos; el texto de arrastre reconoce MP4/WebM.
+            - **Rampas de caracteres**: presets `Clásica`, `01 / =`, `Numérica`,
+              `Bloques`, `Braille` y `Minimal`, con preview en vivo y rampa propia.
+
+            ### Base de la 3.3 «Forge»
+
+            - Iconos arreglados de raíz (los SVG no incluían `path`).
+            - Caja de herramientas flotante, acoplable y reordenable.
+            - Timeline con keyframes arrastrables, onion skin y undo/redo.
 
             ### Descargas
 

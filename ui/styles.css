@@ -2190,3 +2190,193 @@ button:focus-visible {
   background: #fff;
   pointer-events: none;
 }
+
+/* --- Selector de color propio --- */
+.ctl-color .color-chip {
+  width: 24px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid #4a4a4a;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.picker-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  pointer-events: none;
+}
+
+.picker-backdrop {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.45);
+  pointer-events: auto;
+}
+
+.picker {
+  width: 264px;
+  padding: 12px;
+  background: var(--panel);
+  border: 1px solid var(--border-2);
+  border-radius: 8px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65);
+}
+
+.picker-head {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+.picker-title {
+  color: var(--text);
+}
+
+.picker-sv {
+  position: relative;
+  height: 150px;
+  margin-bottom: 10px;
+  border-radius: 4px;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.picker-thumb {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  margin: -7px 0 0 -7px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #000;
+  pointer-events: none;
+}
+
+.picker-hue {
+  position: relative;
+  height: 14px;
+  margin-bottom: 10px;
+  border-radius: 7px;
+  background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.picker-hue-thumb {
+  position: absolute;
+  top: -2px;
+  width: 6px;
+  height: 18px;
+  margin-left: -3px;
+  background: #fff;
+  border: 1px solid #000;
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+.picker-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.picker-preview {
+  width: 30px;
+  height: 26px;
+  border: 1px solid #444;
+  border-radius: 3px;
+}
+
+.picker-hex {
+  flex: 1;
+  height: 26px;
+  padding: 0 8px;
+  background: #111;
+  border: 1px solid var(--border-2);
+  border-radius: 3px;
+  color: #eee;
+  font-family: var(--mono);
+  font-size: 11px;
+}
+
+.picker-presets {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 4px;
+  margin-bottom: 10px;
+}
+
+.picker-preset {
+  height: 20px;
+  padding: 0;
+  border: 1px solid #333;
+  border-radius: 3px;
+}
+
+.picker-preset:hover {
+  border-color: #fff;
+}
+
+.picker-foot {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* --- Rampas de caracteres --- */
+.ramp-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 4px 0 6px;
+}
+
+.ramp-chip {
+  height: 22px;
+  padding: 0 8px;
+  background: #242424;
+  border: 1px solid var(--border-2);
+  border-radius: 3px;
+  color: #ddd;
+  font-size: 10px;
+}
+
+.ramp-chip:hover {
+  background: #2e2e2e;
+  border-color: #6b6b6b;
+  color: #fff;
+}
+
+.ramp-preview {
+  margin-bottom: 8px;
+  padding: 7px 9px;
+  overflow: hidden;
+  background: #050505;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  color: #d8d8d8;
+  font-family: var(--mono);
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* --- Ajustes del selector de color sobre los swatches del toolbox --- */
+.swatch {
+  padding: 0;
+  cursor: pointer;
+}
+
+.welcome-actions {
+  flex-wrap: wrap;
+}

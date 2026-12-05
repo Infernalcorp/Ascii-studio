@@ -108,28 +108,24 @@ pub fn Toolbox() -> impl IntoView {
         let ctx_swap = ctx_colors.clone();
         view! {
             <div class="swatches">
-                <label class="swatch swatch-fg" style=format!("background:{fg_hex}") title="Color de tinta">
-                    <input
-                        type="color"
-                        prop:value=fg_hex
-                        on:input=move |ev| {
-                            if let Some(c) = engine::parse_hex(&event_target_value(&ev)) {
-                                ctx_fg.with(|ed| ed.opts.fg = c);
-                            }
-                        }
-                    />
-                </label>
-                <label class="swatch swatch-bg" style=format!("background:{bg_hex}") title="Color secundario / fondo">
-                    <input
-                        type="color"
-                        prop:value=bg_hex
-                        on:input=move |ev| {
-                            if let Some(c) = engine::parse_hex(&event_target_value(&ev)) {
-                                ctx_bg.with(|ed| ed.opts.bg = c);
-                            }
-                        }
-                    />
-                </label>
+                <button
+                    class="swatch swatch-fg"
+                    style=format!("background:{fg_hex}")
+                    title="Color de tinta"
+                    on:click=move |_| {
+                        let current = ctx_fg.read(|ed| ed.opts.fg);
+                        ctx_fg.with(|ed| ed.open_picker("Color de tinta", current, |ed, c| ed.opts.fg = c));
+                    }
+                ></button>
+                <button
+                    class="swatch swatch-bg"
+                    style=format!("background:{bg_hex}")
+                    title="Color secundario / fondo"
+                    on:click=move |_| {
+                        let current = ctx_bg.read(|ed| ed.opts.bg);
+                        ctx_bg.with(|ed| ed.open_picker("Color secundario", current, |ed, c| ed.opts.bg = c));
+                    }
+                ></button>
                 <button
                     class="swap-btn"
                     title="Intercambiar colores (X)"

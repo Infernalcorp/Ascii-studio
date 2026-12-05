@@ -4,7 +4,17 @@ use leptos::*;
 
 use crate::components::{check_box, color_field, icon, select_field, slider, text_field};
 use crate::editor::{Ctx, Modal};
-use crate::engine::{ColorMode, ConvertMode, Dither, CHARSETS, PALETTES};
+use crate::engine::{charset_chars, ColorMode, ConvertMode, Dither, CHARSETS, PALETTES};
+
+/// Rampas listas para usar. El orden va de sombra (izquierda) a luz (derecha).
+const RAMP_PRESETS: [(&str, &str); 6] = [
+    ("Clásica", " .:-=+*#%@"),
+    ("01 / =", " ·.-/=10"),
+    ("Numérica", " 0123456789"),
+    ("Bloques", " ░▒▓█"),
+    ("Braille", " ⠁⠉⠋⠛⠟⠿⣿"),
+    ("Minimal", " ·-+="),
+];
 
 fn shell(
     ctx: &Ctx,
@@ -125,6 +135,34 @@ fn ImportModal() -> impl IntoView {
         } else {
             ().into_view()
         };
+        let ctx_ramp = ctx_form.clone();
+        let ramp_presets = view! {
+            <div class="ramp-presets">
+                {RAMP_PRESETS.iter().map(|(name, glyphs)| {
+                    let label = *name;
+                    let ramp = *glyphs;
+                    let ctx_chip = ctx_ramp.clone();
+                    view! {
+                        <button
+                            class="ramp-chip"
+                            title=format!("Rampa: {ramp}")
+                            on:click=move |_| {
+                                ctx_chip.with(|ed| {
+                                    ed.import.charset = usize::MAX;
+                                    ed.import.custom = ramp.to_string();
+                                    ed.rebuild_glyphs();
+                                });
+                            }
+                        >{label}</button>
+                    }
+                }).collect_view()}
+            </div>
+        };
+        let ramp_preview = view! {
+            <div class="ramp-preview" title="Rampa actual (sombra → luz)">
+                {charset_chars(&import).into_iter().map(|c| c.to_string()).collect::<Vec<_>>().join(" ")}
+            </div>
+        };
         let mode_index = ConvertMode::ALL
             .iter()
             .position(|m| *m == import.mode)
@@ -141,6 +179,8 @@ fn ImportModal() -> impl IntoView {
         view! {
             <div class="import-form">
                 {charset_select}
+                {ramp_presets}
+                {ramp_preview}
                 {custom}
                 {select_field(
                     &ctx_form,

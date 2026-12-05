@@ -11,7 +11,7 @@ pub mod workspace;
 use leptos::*;
 
 use crate::actions::{self, Command};
-use crate::editor::{Ctx, Editor};
+use crate::editor::{Ctx, Editor, PickerDrag};
 use crate::engine;
 use crate::icons;
 use crate::model::Rgb;
@@ -83,20 +83,183 @@ pub fn color_field(ctx: &Ctx, label: &'static str, color: Rgb, set: fn(&mut Edit
     view! {
         <label class="ctl ctl-color" title=label>
             <span class="ctl-label">{label}</span>
-            <span class="color-chip" style=format!("background:{hex}")>
-                <input
-                    type="color"
-                    prop:value=hex
-                    on:input=move |ev| {
-                        if let Some(c) = engine::parse_hex(&event_target_value(&ev)) {
-                            ctx2.with(|ed| set(ed, c));
-                        }
-                    }
-                />
-            </span>
+            <button
+                class="color-chip"
+                style=format!("background:{hex}")
+                title=format!("{label}: {hex}")
+                on:click=move |_| {
+                    ctx2.with(|ed| ed.open_picker(label, color, set));
+                }
+            ></button>
         </label>
     }
     .into_view()
+}
+
+const PICKER_PRESETS: [Rgb; 12] = [
+    [255, 255, 255],
+    [198, 198, 198],
+    [110, 110, 110],
+    [0, 0, 0],
+    [255, 90, 90],
+    [255, 138, 90],
+    [255, 209, 102],
+    [124, 246, 255],
+    [90, 209, 176],
+    [201, 167, 255],
+    [255, 90, 220],
+    [90, 130, 255],
+];
+
+/// Selector de color propio: área HS arrastrable, matiz, hex y paletas.
+/// Sustituye al diálogo nativo de Windows dentro de WebView2, que se cierra al
+/// hacer clic y no deja ajustar el color arrastrando.
+#[component]
+pub fn ColorPickerOverlay() -> impl IntoView {
+    let ctx = use_context::<Ctx>().expect("ctx");
+    let ver = ctx.ver;
+    let ctx_data = ctx.clone();
+    let body = move || {
+        let _ = ver.get();
+        let Some((label, rgb, h, s, v)) = ctx_data.read(|ed| {
+            ed.picker.as_ref().map(|picker| {
+                (
+                    picker.label.clone(),
+                    picker.rgb,
+                    picker.h,
+                    picker.s,
+                    picker.v,
+                )
+            })
+        }) else {
+            return ().into_view();
+        };
+        let hex = engine::hex(rgb);
+        let ctx_close = ctx_data.clone();
+        let ctx_sv = ctx_data.clone();
+        let ctx_hue = ctx_data.clone();
+        let ctx_hex = ctx_data.clone();
+        let ctx_preset = ctx_data.clone();
+        let sv_style = format!(
+            "background: linear-gradient(to top, #000, rgba(0,0,0,0)), linear-gradient(to right, #fff, rgba(255,255,255,0)), hsl({h:.0}, 100%, 50%);"
+        );
+        let sv_thumb = format!("left:{:.2}%; top:{:.2}%", s * 100.0, (1.0 - v) * 100.0);
+        let hue_thumb = format!("left:{:.2}%", h / 360.0 * 100.0);
+        let presets = PICKER_PRESETS
+            .iter()
+            .map(|color| {
+                let hex = engine::hex(*color);
+                let ctx_click = ctx_preset.clone();
+                view! {
+                    <button
+                        class="picker-preset"
+                        style=format!("background:{hex}")
+                        title=hex
+                        on:click=move |_| ctx_click.with(|ed| ed.picker_set_rgb(*color))
+                    ></button>
+                }
+            })
+            .collect_view();
+        view! {
+            <div
+                class="picker-backdrop"
+                on:click=move |_| ctx_close.with(|ed| ed.close_picker())
+            >
+                <div class="picker" on:click=move |ev| ev.stop_propagation()>
+                    <div class="picker-head">
+                        <span class="picker-title">"Color"</span>
+                        <span class="picker-label">{label}</span>
+                    </div>
+                    <div
+                        class="picker-sv"
+                        style=sv_style
+                        on:pointerdown=move |ev| {
+                            ev.prevent_default();
+                            let rect = web_sys::window()
+                                .and_then(|window| window.document())
+                                .and_then(|document| document.query_selector(".picker-sv").ok().flatten())
+                                .map(|element| element.get_bounding_client_rect());
+                            if let Some(rect) = rect {
+                                ctx_sv.with(|ed| {
+                                    if let Some(picker) = ed.picker.as_mut() {
+                                        picker.drag = Some((
+                                            PickerDrag::Sv,
+                                            rect.left() as f32,
+                                            rect.top() as f32,
+                                            rect.width() as f32,
+                                            rect.height() as f32,
+                                        ));
+                                    }
+                                    ed.picker_drag_sv(
+                                        ev.client_x() as f32,
+                                        ev.client_y() as f32,
+                                        rect.left() as f32,
+                                        rect.top() as f32,
+                                        rect.width() as f32,
+                                        rect.height() as f32,
+                                    );
+                                });
+                            }
+                        }
+                    >
+                        <span class="picker-thumb" style=sv_thumb></span>
+                    </div>
+                    <div
+                        class="picker-hue"
+                        on:pointerdown=move |ev| {
+                            ev.prevent_default();
+                            let rect = web_sys::window()
+                                .and_then(|window| window.document())
+                                .and_then(|document| document.query_selector(".picker-hue").ok().flatten())
+                                .map(|element| element.get_bounding_client_rect());
+                            if let Some(rect) = rect {
+                                ctx_hue.with(|ed| {
+                                    if let Some(picker) = ed.picker.as_mut() {
+                                        picker.drag = Some((
+                                            PickerDrag::Hue,
+                                            rect.left() as f32,
+                                            rect.top() as f32,
+                                            rect.width() as f32,
+                                            rect.height() as f32,
+                                        ));
+                                    }
+                                    ed.picker_drag_hue(
+                                        ev.client_x() as f32,
+                                        rect.left() as f32,
+                                        rect.width() as f32,
+                                    );
+                                });
+                            }
+                        }
+                    >
+                        <span class="picker-hue-thumb" style=hue_thumb></span>
+                    </div>
+                    <div class="picker-row">
+                        <span class="picker-preview" style=format!("background:{hex}")></span>
+                        <input
+                            class="picker-hex"
+                            type="text"
+                            prop:value=hex
+                            on:change=move |ev| {
+                                if let Some(color) = engine::parse_hex(&event_target_value(&ev)) {
+                                    ctx_hex.with(|ed| ed.picker_set_rgb(color));
+                                }
+                            }
+                        />
+                    </div>
+                    <div class="picker-presets">{presets}</div>
+                    <div class="picker-foot">
+                        <button class="btn primary" on:click={
+                            let ctx = ctx_data.clone();
+                            move |_| ctx.with(|ed| ed.close_picker())
+                        }>"Listo"</button>
+                    </div>
+                </div>
+            </div>
+        }
+        .into_view()
+    };
+    view! { <div class="picker-layer">{body}</div> }
 }
 
 pub fn select_field(

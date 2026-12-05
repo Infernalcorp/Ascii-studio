@@ -1,4 +1,4 @@
-# ASCII Studio 3.3
+# ASCII Studio 3.4
 
 Editor de arte ASCII para imagen, vídeo y animación, instalable y actualizable
 desde el launcher **Infernal Studio**.
@@ -52,6 +52,10 @@ dependencias de Python.
   salto de fotograma y fantasmas del frame anterior/siguiente.
 - **Iconos arreglados**: los SVG no incluían `<path>`, por lo que ningún icono
   se dibujaba; ahora toda la interfaz muestra sus iconos.
+- **Selector de color propio (3.4)**: área HS arrastrable, matiz, hex y presets,
+  sin el diálogo nativo de Windows que se cerraba al hacer clic.
+- **Rampas configurables (3.4)**: presets `Clásica`, `01 / =`, `Numérica`,
+  `Bloques`, `Braille` y `Minimal`, con preview en vivo y rampa personalizada.
 
 ## Cómo se usa
 
@@ -112,10 +116,10 @@ src-tauri/src/main.rs  Shell Tauri y guardado nativo
 
 ## Alcance y siguiente fase
 
-La 3.3 («Forge») es la actualización de interfaz: iconos arreglados de raíz,
-caja de herramientas flotante y reordenable, timeline con keyframes
-arrastrables, onion skin, undo/redo de animación y auditoría de todos los
-botones. La 3.4 se centrará en MP4, segmentación de vídeo y más presets.
+La 3.4 cierra la accesibilidad de entrada: selector de color propio arrastrable,
+welcome con imagen/vídeo y editor de rampas de caracteres. La 4.0 «Video Lab»
+llevará el editor de vídeo con capas, máscaras, timeline multi-pista, keyframes
+de transformación y efectos de entrada/pulso/disolución.
 El proyecto anterior en Python (ASCII Video Studio 2.2.0) vive en
 `apps/ascii-video/`.
 
@@ -123,5 +127,5 @@ El proyecto anterior en Python (ASCII Video Studio 2.2.0) vive en
 
 | App | Versión | Tecnología | Ruta | Tags de release |
 | --- | --- | --- | --- | --- |
-| ASCII Studio (imagen + vídeo + animación) | 3.3.0 | Rust + Leptos + Tauri | `src-tauri/`, `ui/` | `ascii-studio-v*` |
+| ASCII Studio (imagen + vídeo + animación) | 3.4.0 | Rust + Leptos + Tauri | `src-tauri/`, `ui/` | `ascii-studio-v*` |
 | ASCII Video Studio (legacy) | 2.2.0 | Python + PyQt6 | `apps/ascii-video/` | `ascii-v*` |

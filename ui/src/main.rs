@@ -36,8 +36,7 @@ use components::panels::SidePanels;
 use components::status::StatusBar;
 use components::toolbox::Toolbox;
 use components::workspace::{handle_file, Workspace};
-use editor::{Ctx, Editor, Modal};
-
+use editor::{Ctx, Editor, Modal, PickerDrag};
 fn is_editing(target: Option<web_sys::EventTarget>) -> bool {
     let Some(target) = target else { return false };
     let Ok(el) = target.dyn_into::<web_sys::Element>() else {
@@ -89,6 +88,35 @@ fn install_toolbox_drag(ctx: Ctx) {
                 ed.persist_toolbox();
             });
         }
+    });
+}
+
+fn install_picker_drag(ctx: Ctx) {
+    let ctx_move = ctx.clone();
+    window_event_listener(ev::pointermove, move |ev| {
+        let drag = ctx_move.read(|ed| ed.picker.as_ref().and_then(|picker| picker.drag));
+        let Some((kind, left, top, width, height)) = drag else {
+            return;
+        };
+        ctx_move.with(|ed| match kind {
+            PickerDrag::Sv => ed.picker_drag_sv(
+                ev.client_x() as f32,
+                ev.client_y() as f32,
+                left,
+                top,
+                width,
+                height,
+            ),
+            PickerDrag::Hue => ed.picker_drag_hue(ev.client_x() as f32, left, width),
+        });
+    });
+    let ctx_up = ctx.clone();
+    window_event_listener(ev::pointerup, move |_| {
+        ctx_up.with(|ed| {
+            if let Some(picker) = ed.picker.as_mut() {
+                picker.drag = None;
+            }
+        });
     });
 }
 
@@ -327,6 +355,7 @@ fn App() -> impl IntoView {
     install_keyboard(ctx.clone());
     install_toolbox_drag(ctx.clone());
     install_timeline_drag(ctx.clone());
+    install_picker_drag(ctx.clone());
 
     // Recalibra los glifos cuando la fuente web ya está disponible.
     let ctx_font = ctx.clone();
@@ -428,6 +457,7 @@ fn App() -> impl IntoView {
             </div>
             <StatusBar/>
             <Modals/>
+            <components::ColorPickerOverlay/>
             <input id="file-image" class="file-input" type="file" accept="image/*" on:change=on_image/>
             <input id="file-project" class="file-input" type="file" accept=".json,.ascs,application/json" on:change=on_project/>
             <input id="file-video" class="file-input" type="file" accept="video/*,.mp4,.webm,.mov,.m4v,.mkv,.ogv" on:change=on_video/>

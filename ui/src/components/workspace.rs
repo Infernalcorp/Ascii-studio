@@ -208,6 +208,7 @@ pub fn Workspace() -> impl IntoView {
         }
         let ctx_open = ctx_welcome.clone();
         let ctx_new = ctx_welcome.clone();
+        let ctx_video = ctx_welcome.clone();
         let ctx_keys = ctx_welcome.clone();
         let ctx_close = ctx_welcome.clone();
         view! {
@@ -222,6 +223,10 @@ pub fn Workspace() -> impl IntoView {
                         <button class="btn primary big" on:click=move |_| actions::exec(&ctx_open, Command::OpenImage)>
                             {icon("image")}
                             <span>"Abrir imagen"</span>
+                        </button>
+                        <button class="btn big" on:click=move |_| actions::exec(&ctx_video, Command::OpenVideo)>
+                            {icon("film")}
+                            <span>"Abrir vídeo"</span>
                         </button>
                         <button class="btn big" on:click=move |_| actions::exec(&ctx_new, Command::NewDoc)>
                             {icon("plus")}
@@ -239,7 +244,7 @@ pub fn Workspace() -> impl IntoView {
                         <span>"GIF · WEBM · PNG"</span>
                     </div>
                     <div class="welcome-drop">
-                        "Arrastra un PNG, JPG, WebP o un proyecto .ascs.json a la mesa de trabajo"
+                        "Arrastra un PNG, JPG, WebP, un vídeo MP4/WebM o un proyecto .ascs.json a la mesa de trabajo"
                     </div>
                     <button class="welcome-dismiss" on:click=move |_| {
                         ctx_close.with(|ed| ed.show_welcome = false);

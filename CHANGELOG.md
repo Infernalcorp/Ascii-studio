@@ -1,5 +1,23 @@
 # Changelog
 
+## 3.4.0
+
+### Añadido
+
+- **Selector de color propio** (sin diálogo nativo): área de saturación/valor
+  arrastrable, barra de matiz, entrada hex y 12 presets. Ya no se cierra al
+  hacer clic y permite explorar la variedad de colores.
+- **Welcome con «Abrir vídeo»**: el arranque ofrece imagen, vídeo, documento
+  nuevo y atajos; el texto de arrastre reconoce MP4/WebM y el tipo de archivo
+  decide el flujo.
+- **Editor de rampas de caracteres**: presets (`Clásica`, `01 / =`, `Numérica`,
+  `Bloques`, `Braille`, `Minimal`), preview en vivo y edición manual. La rampa
+  se aplica a imagen, vídeo y animación.
+
+### Cambiado
+
+- Los ajustes de importación muestran la rampa activa de sombra a luz.
+
 ## 3.3.0 — «Forge»
 
 ### Corregido
