@@ -573,6 +573,69 @@ impl Editor {
         self.apply_anim_frame(0);
     }
 
+    /// Escena de demostración con varios assets y movimiento: sirve para ver
+    /// el efecto de glifos animados en un clic.
+    pub fn anim_demo(&mut self) {
+        let cols = self.doc.width.max(80);
+        let rows = self.doc.height.max(40);
+        let mut anim = AnimDoc::new(cols, rows);
+        anim.name = "Demo Infernal".into();
+        anim.fps = 12.0;
+        anim.frames = 60;
+        anim.bg = self.import.bg;
+        let assets = self.anim_assets.clone();
+        let place = |anim: &mut AnimDoc, id: &str, path: &[(usize, i32, i32)]| {
+            let Some(asset) = assets.iter().find(|a| a.id == id) else {
+                return;
+            };
+            let mut object = AnimObject::new(0, asset.name.clone(), asset.art.clone());
+            object.glyph = asset.glyph.clone();
+            if path.is_empty() {
+                object.set_key(Key::new(0, 0, 0));
+            } else {
+                for (frame, x, y) in path {
+                    object.set_key(Key::new(*frame, *x, *y));
+                }
+            }
+            anim.add_object(object);
+        };
+        let right = cols as i32 - 14;
+        let bottom = rows as i32 - 6;
+        place(
+            &mut anim,
+            "spinner",
+            &[(0, 6, 6), (30, cols as i32 / 2 - 5, 4), (59, right, 10)],
+        );
+        place(
+            &mut anim,
+            "rain",
+            &[(0, 4, bottom - 8), (59, 4 + right / 2, bottom - 2)],
+        );
+        place(
+            &mut anim,
+            "fire",
+            &[
+                (0, cols as i32 / 2 - 6, rows as i32 / 2),
+                (30, cols as i32 / 2 - 4, rows as i32 / 2 + 3),
+                (59, cols as i32 / 2 - 6, rows as i32 / 2),
+            ],
+        );
+        place(
+            &mut anim,
+            "star",
+            &[
+                (0, right, bottom - 10),
+                (30, right - 8, bottom - 14),
+                (59, right, bottom - 10),
+            ],
+        );
+        place(&mut anim, "sparks", &[(0, 10, 4)]);
+        place(&mut anim, "waves", &[(0, 6, bottom)]);
+        self.load_anim(anim);
+        self.anim_loop = true;
+        self.status = "Demo cargada: pulsa Reproducir para ver los glifos animados".into();
+    }
+
     /// Garantiza que hay un proyecto de animación (sin tocar el historial).
     pub fn ensure_anim(&mut self) {
         if self.anim.is_some() {

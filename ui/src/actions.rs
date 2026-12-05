@@ -26,6 +26,7 @@ pub enum Command {
     VideoStop,
     VideoExportGif,
     AnimStart,
+    AnimDemo,
     AnimPlayPause,
     AnimStop,
     AnimExportGif,
@@ -141,6 +142,10 @@ pub fn exec(ctx: &Ctx, cmd: Command) {
         }
         Command::AnimStart => {
             ctx.ed.borrow_mut().anim_start();
+            ctx.fit();
+        }
+        Command::AnimDemo => {
+            ctx.ed.borrow_mut().anim_demo();
             ctx.fit();
         }
         Command::AnimPlayPause => {

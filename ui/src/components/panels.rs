@@ -756,6 +756,7 @@ fn AnimPanel() -> impl IntoView {
     let ver = ctx.ver;
 
     let ctx_new = ctx.clone();
+    let ctx_demo = ctx.clone();
     let ctx_doc = ctx.clone();
     let ctx_info = ctx.clone();
     let info = move || {
@@ -795,6 +796,10 @@ fn AnimPanel() -> impl IntoView {
                     <button class="btn small" title="Convierte la imagen actual en un objeto" on:click=move |_| actions::exec(&ctx_doc, Command::AnimFromDocument)>
                         {icon("image")}
                         <span>"Usar imagen"</span>
+                    </button>
+                    <button class="btn small" title="Escena de ejemplo con varios assets" on:click=move |_| actions::exec(&ctx_demo, Command::AnimDemo)>
+                        {icon("sparkles")}
+                        <span>"Demo"</span>
                     </button>
                 </div>
                 <div class="section-note">{info}</div>

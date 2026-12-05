@@ -241,6 +241,7 @@ pub fn MenuBar() -> impl IntoView {
             "",
             Command::AnimStart,
         ),
+        item(&ctx_anim, "Cargar demo", "", Command::AnimDemo),
         item(
             &ctx_anim,
             "Objeto desde la selección",

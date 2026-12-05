@@ -40,7 +40,8 @@ dependencias de Python.
   fotograma (`/` → `\` → `|` → `-`), con modos *mezclar, girar, ola, lluvia y
   parpadeo*. Incluye assets predeterminados (spinner, lluvia, chispas, fuego,
   olas, marco, estrella, cursor), reproducción en tiempo real, exportación
-  **GIF** y **WebM** sin ffmpeg.
+  **GIF** y **WebM** sin ffmpeg. El botón **Demo** carga una escena lista para
+  ver el efecto al instante.
 - **Herramienta V mejorada**: mueve solo la selección flotante, `Alt`+arrastrar
   duplica, flechas desplazan 1 celda (`Shift` = 10) y en modo animación
   selecciona y arrastra objetos directamente sobre el lienzo.
