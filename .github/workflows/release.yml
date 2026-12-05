@@ -14,7 +14,7 @@ on:
       version:
         description: "Versión X.Y.Z"
         required: true
-        default: "3.1.0"
+        default: "3.2.0"
 
 permissions:
   contents: write
@@ -93,9 +93,10 @@ jobs:
           body: |
             ## ASCII Studio ${{ env.APP_VERSION }}
 
-            Editor profesional de arte ASCII para imagen y vídeo: motor shape-match
+            Editor de arte ASCII para imagen, vídeo y animación: motor shape-match
             calibrado, capas, selección por objeto, quitar fondo, reproducción de
-            vídeo con GIF animado y exportación a PNG, TXT, SVG, HTML y ANSI.
+            vídeo, animación por objetos con glifos que rotan y se mezclan, assets
+            integrados y exportación a PNG, TXT, SVG, HTML, ANSI, GIF y WebM.
 
             ### Descargas
 
@@ -134,8 +135,8 @@ jobs:
             --id ascii-studio `
             --name "ASCII Studio" `
             --version "$env:APP_VERSION" `
-            --description "Editor profesional de arte ASCII para imagen y vídeo con capas, selección inteligente y exportación." `
-            --subtitle "IMAGEN + VÍDEO A ASCII" `
+            --description "Editor de arte ASCII para imagen, vídeo y animación con capas, selección inteligente, glifos animados y exportación." `
+            --subtitle "IMAGEN · VÍDEO · ANIMACIÓN" `
             --repo "https://github.com/Infernalcorp/Ascii-studio" `
             --entrypoint "ascii-studio.exe" `
             --icon "image" `

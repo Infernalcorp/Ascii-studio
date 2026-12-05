@@ -551,6 +551,10 @@ pub fn on_down(ctx: &Ctx, sx: f32, sy: f32, shift: bool, alt: bool, middle: bool
                 layer_snapshot: None,
                 recorded: false,
                 shift,
+                alt,
+                move_mask: None,
+                object: None,
+                obj_start: (0, 0),
                 base_mask: None,
             });
         }
@@ -558,7 +562,60 @@ pub fn on_down(ctx: &Ctx, sx: f32, sy: f32, shift: bool, alt: bool, middle: bool
             ed.zoom_at(if alt { 0.7 } else { 1.4 }, sx, sy);
         }
         Tool::Move => {
-            ed.record("Mover capa");
+            // En modo animación, V selecciona y arrastra objetos del proyecto.
+            if ed.anim.is_some() {
+                if let Some(index) = ed.anim_hit_test(x, y) {
+                    ed.anim_sel_obj = Some(index);
+                    let frame = ed.anim_frame;
+                    let base = ed
+                        .anim
+                        .as_ref()
+                        .and_then(|a| a.objects.get(index))
+                        .map(|o| o.sample(frame))
+                        .map(|k| (k.x, k.y))
+                        .unwrap_or((0, 0));
+                    ed.drag = Some(Drag {
+                        kind: DragKind::AnimMove,
+                        start: (x, y),
+                        last: (x, y),
+                        start_pan,
+                        start_screen: (sx, sy),
+                        lasso: Vec::new(),
+                        layer_snapshot: None,
+                        move_mask: None,
+                        object: Some(index),
+                        obj_start: base,
+                        recorded: true,
+                        shift,
+                        alt,
+                        base_mask: None,
+                    });
+                    drop(ed);
+                    ctx.bump();
+                    return;
+                }
+                // Clic en vacío dentro de Animación: solo deselecciona.
+                ed.anim_sel_obj = None;
+                ed.status = "Ningún objeto seleccionado".into();
+                drop(ed);
+                ctx.bump();
+                return;
+            }
+            // Con selección activa mueve solo su contenido; sin ella, la capa.
+            let mask = if ed.selection.active
+                && x >= 0
+                && y >= 0
+                && ed.selection.contains(x as usize, y as usize, ed.doc.width)
+            {
+                Some(ed.selection.mask.clone())
+            } else {
+                None
+            };
+            ed.record(if mask.is_some() {
+                "Mover selección"
+            } else {
+                "Mover capa"
+            });
             let snapshot = ed.doc.active_layer().map(|l| l.cells.clone());
             ed.drag = Some(Drag {
                 kind: DragKind::Move,
@@ -570,6 +627,10 @@ pub fn on_down(ctx: &Ctx, sx: f32, sy: f32, shift: bool, alt: bool, middle: bool
                 layer_snapshot: snapshot,
                 recorded: true,
                 shift,
+                alt,
+                move_mask: mask,
+                object: None,
+                obj_start: (0, 0),
                 base_mask: None,
             });
         }
@@ -591,6 +652,10 @@ pub fn on_down(ctx: &Ctx, sx: f32, sy: f32, shift: bool, alt: bool, middle: bool
                 layer_snapshot: None,
                 recorded: true,
                 shift,
+                alt,
+                move_mask: None,
+                object: None,
+                obj_start: (0, 0),
                 base_mask: None,
             });
             drop(ed);
@@ -616,6 +681,10 @@ pub fn on_down(ctx: &Ctx, sx: f32, sy: f32, shift: bool, alt: bool, middle: bool
                 layer_snapshot: None,
                 recorded: true,
                 shift,
+                alt,
+                move_mask: None,
+                object: None,
+                obj_start: (0, 0),
                 base_mask: None,
             });
         }
@@ -637,6 +706,10 @@ pub fn on_down(ctx: &Ctx, sx: f32, sy: f32, shift: bool, alt: bool, middle: bool
                 layer_snapshot: None,
                 recorded: true,
                 shift,
+                alt,
+                move_mask: None,
+                object: None,
+                obj_start: (0, 0),
                 base_mask: None,
             });
         }
@@ -657,6 +730,10 @@ pub fn on_down(ctx: &Ctx, sx: f32, sy: f32, shift: bool, alt: bool, middle: bool
                 layer_snapshot: None,
                 recorded: true,
                 shift,
+                alt,
+                move_mask: None,
+                object: None,
+                obj_start: (0, 0),
                 base_mask: base,
             });
         }
@@ -677,6 +754,10 @@ pub fn on_down(ctx: &Ctx, sx: f32, sy: f32, shift: bool, alt: bool, middle: bool
                 layer_snapshot: None,
                 recorded: true,
                 shift,
+                alt,
+                move_mask: None,
+                object: None,
+                obj_start: (0, 0),
                 base_mask: base,
             });
         }
@@ -801,9 +882,42 @@ pub fn on_move(ctx: &Ctx, sx: f32, sy: f32) {
         DragKind::Move => {
             let dx = x - start.0;
             let dy = y - start.1;
-            let snapshot = ed.drag.as_ref().and_then(|d| d.layer_snapshot.clone());
+            let (snapshot, mask, alt) = ed
+                .drag
+                .as_ref()
+                .map(|d| (d.layer_snapshot.clone(), d.move_mask.clone(), d.alt))
+                .unwrap_or_default();
             if let Some(snapshot) = snapshot {
-                ed.shift_layer(dx, dy, &snapshot);
+                ed.shift_cells(dx, dy, &snapshot, mask.as_deref(), alt);
+                if let Some(d) = ed.drag.as_mut() {
+                    d.last = (x, y);
+                }
+            }
+        }
+        DragKind::AnimMove => {
+            if let Some((index, drag_start, obj_start)) = ed
+                .drag
+                .as_ref()
+                .and_then(|d| d.object.map(|i| (i, d.start, d.obj_start)))
+            {
+                let frame = ed.anim_frame;
+                let nx = obj_start.0 + (x - drag_start.0);
+                let ny = obj_start.1 + (y - drag_start.1);
+                if let Some(object) = ed.anim.as_mut().and_then(|a| a.objects.get_mut(index)) {
+                    let mut key = object.sample(frame);
+                    key.frame = frame;
+                    key.x = nx;
+                    key.y = ny;
+                    object.set_key(key);
+                }
+                let composed = ed.anim.as_ref().map(|a| (a.compose(frame), a.cols, a.rows));
+                if let Some((cells, cols, rows)) = composed {
+                    if ed.doc.width == cols && ed.doc.height == rows {
+                        if let Some(layer) = ed.doc.active_layer_mut() {
+                            layer.cells = cells;
+                        }
+                    }
+                }
                 if let Some(d) = ed.drag.as_mut() {
                     d.last = (x, y);
                 }
@@ -833,7 +947,18 @@ pub fn on_up(ctx: &Ctx, sx: f32, sy: f32) {
                 ed.status = format!("Selección: {n} celdas");
             }
             DragKind::Move => {
-                ed.status = "Capa movida".into();
+                ed.status = if drag.move_mask.is_some() {
+                    if drag.alt {
+                        "Selección duplicada".into()
+                    } else {
+                        "Selección movida".into()
+                    }
+                } else {
+                    "Capa movida".into()
+                };
+            }
+            DragKind::AnimMove => {
+                ed.status = "Objeto movido".into();
             }
             DragKind::Pencil | DragKind::Eraser => {
                 // Repinta el trazo completo al soltar: garantiza continuidad

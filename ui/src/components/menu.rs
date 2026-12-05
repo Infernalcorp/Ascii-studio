@@ -233,6 +233,46 @@ pub fn MenuBar() -> impl IntoView {
         ),
     ];
 
+    let ctx_anim = ctx.clone();
+    let anim_items = vec![
+        item(
+            &ctx_anim,
+            "Nuevo proyecto de animación",
+            "",
+            Command::AnimStart,
+        ),
+        item(
+            &ctx_anim,
+            "Objeto desde la selección",
+            "",
+            Command::AnimFromSelection,
+        ),
+        item(
+            &ctx_anim,
+            "Imagen actual como objeto",
+            "",
+            Command::AnimFromDocument,
+        ),
+        sep(),
+        item(&ctx_anim, "Reproducir / Pausar", "", Command::AnimPlayPause),
+        item(&ctx_anim, "Detener", "", Command::AnimStop),
+        sep(),
+        item(
+            &ctx_anim,
+            "Quitar keyframe actual",
+            "",
+            Command::AnimRemoveKey,
+        ),
+        sep(),
+        item(
+            &ctx_anim,
+            "Exportar GIF animado",
+            "",
+            Command::AnimExportGif,
+        ),
+        item(&ctx_anim, "Exportar WebM", "", Command::AnimExportWebm),
+    ];
+
     let ctx_exp = ctx.clone();
     let export_items = vec![
         item(
@@ -246,6 +286,18 @@ pub fn MenuBar() -> impl IntoView {
         item(&ctx_exp, "SVG vectorial", "", Command::ExportSvg),
         item(&ctx_exp, "ANSI para terminal", "", Command::ExportAnsi),
         item(&ctx_exp, "GIF animado (vídeo)", "", Command::VideoExportGif),
+        item(
+            &ctx_exp,
+            "GIF animado (animación)",
+            "",
+            Command::AnimExportGif,
+        ),
+        item(
+            &ctx_exp,
+            "Vídeo WebM (animación)",
+            "",
+            Command::AnimExportWebm,
+        ),
         sep(),
         item(
             &ctx_exp,
@@ -274,6 +326,7 @@ pub fn MenuBar() -> impl IntoView {
     let menu_sel = menu_root("Selección", open, sel_items);
     let menu_view = menu_root("Ver", open, view_items);
     let menu_video = menu_root("Vídeo", open, video_items);
+    let menu_anim = menu_root("Animación", open, anim_items);
     let menu_exp = menu_root("Exportar", open, export_items);
     let menu_help = menu_root("Ayuda", open, help_items);
 
@@ -288,7 +341,7 @@ pub fn MenuBar() -> impl IntoView {
             <div class="brand">
                 <span class="brand-mark">{icon("sparkles")}</span>
                 <span class="brand-name">"ASCII STUDIO"</span>
-                <span class="brand-ver">"3.1"</span>
+                <span class="brand-ver">"3.2"</span>
             </div>
             <nav class="menus">
                 {menu_files}
@@ -298,6 +351,7 @@ pub fn MenuBar() -> impl IntoView {
                 {menu_sel}
                 {menu_view}
                 {menu_video}
+                {menu_anim}
                 {menu_exp}
                 {menu_help}
             </nav>

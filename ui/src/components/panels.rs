@@ -41,6 +41,7 @@ pub fn SidePanels() -> impl IntoView {
                 {tab_button(&ctx, PanelTab::History, "Historial", "history")}
                 {tab_button(&ctx, PanelTab::Export, "Exportar", "download")}
                 {tab_button(&ctx, PanelTab::Video, "Vídeo", "film")}
+                {tab_button(&ctx, PanelTab::Anim, "Animación", "timeline")}
             </div>
             <div class="panel-scroll">
                 {move || {
@@ -51,6 +52,7 @@ pub fn SidePanels() -> impl IntoView {
                         PanelTab::History => view! { <HistoryPanel/> }.into_view(),
                         PanelTab::Export => view! { <ExportPanel/> }.into_view(),
                         PanelTab::Video => view! { <VideoPanel/> }.into_view(),
+                        PanelTab::Anim => view! { <AnimPanel/> }.into_view(),
                     }
                 }}
             </div>
@@ -557,6 +559,7 @@ fn VideoPanel() -> impl IntoView {
     let ctx_open = ctx.clone();
     let ctx_toggle = ctx.clone();
     let ctx_label = ctx.clone();
+    let ctx_label_text = ctx.clone();
     let ctx_stop = ctx.clone();
     let ctx_gif = ctx.clone();
     let ctx_seek = ctx.clone();
@@ -580,11 +583,16 @@ fn VideoPanel() -> impl IntoView {
                     <button class="btn small" on:click=move |_| actions::exec(&ctx_toggle, Command::VideoPlayPause)>
                         {move || {
                             let _ = ver.get();
-                            if ctx_label.read(|ed| ed.video_playing) { "Pausar" } else { "Reproducir" }
+                            if ctx_label.read(|ed| ed.video_playing) { icon("pause") } else { icon("play") }
                         }}
+                        <span>{move || {
+                            let _ = ver.get();
+                            if ctx_label_text.read(|ed| ed.video_playing) { "Pausar" } else { "Reproducir" }
+                        }}</span>
                     </button>
                     <button class="btn small" on:click=move |_| actions::exec(&ctx_stop, Command::VideoStop)>
-                        "Detener"
+                        {icon("stop")}
+                        <span>"Detener"</span>
                     </button>
                 </div>
                 <label class="ctl ctl-slider" title="Fotograma">
@@ -680,34 +688,499 @@ fn ExportPanel() -> impl IntoView {
                     <button class="btn small" on:click={
                         let ctx = ctx.clone();
                         move |_| actions::exec(&ctx, Command::ExportTxt)
-                    }>"TXT"</button>
+                    }>{icon("file")}<span>"TXT"</span></button>
                     <button class="btn small" on:click={
                         let ctx = ctx.clone();
                         move |_| actions::exec(&ctx, Command::ExportHtml)
-                    }>"HTML"</button>
+                    }>{icon("globe")}<span>"HTML"</span></button>
                     <button class="btn small" on:click={
                         let ctx = ctx.clone();
                         move |_| actions::exec(&ctx, Command::ExportSvg)
-                    }>"SVG"</button>
+                    }>{icon("vector")}<span>"SVG"</span></button>
                     <button class="btn small" on:click={
                         let ctx = ctx.clone();
                         move |_| actions::exec(&ctx, Command::ExportAnsi)
-                    }>"ANSI"</button>
+                    }>{icon("terminal")}<span>"ANSI"</span></button>
                 </div>
                 <button class="btn small full" on:click={
                     let ctx = ctx.clone();
                     move |_| actions::exec(&ctx, Command::CopyAscii)
-                }>"Copiar ASCII"</button>
+                }>{icon("copy")}<span>"Copiar ASCII"</span></button>
                 <button class="btn small full" on:click={
                     let ctx = ctx.clone();
                     move |_| actions::exec(&ctx, Command::SaveProject)
-                }>"Guardar proyecto .ascs.json"</button>
+                }>{icon("save")}<span>"Guardar proyecto .ascs.json"</span></button>
             </div>
             <div class="panel-section">
                 <div class="section-head"><span>"Consejos"</span></div>
                 <div class="section-note">
                     "Para GitHub usa 80–120 columnas. Para terminal, desactiva el fondo y exporta ANSI. El PNG se genera a 8×12 px por celda."
                 </div>
+            </div>
+        </div>
+    }
+}
+
+fn anim_number(
+    ctx: &Ctx,
+    label: &'static str,
+    value: i32,
+    min: i32,
+    max: i32,
+    set: impl Fn(&mut crate::editor::Editor, i32) + 'static,
+) -> View {
+    let ctx2 = ctx.clone();
+    view! {
+        <label class="ctl ctl-num" title=label>
+            <span class="ctl-label">{label}</span>
+            <input
+                type="number"
+                min=min.to_string()
+                max=max.to_string()
+                prop:value=value.to_string()
+                on:change=move |ev| {
+                    if let Ok(v) = event_target_value(&ev).parse::<i32>() {
+                        let v = v.clamp(min, max);
+                        ctx2.with(|ed| set(ed, v));
+                    }
+                }
+            />
+        </label>
+    }
+    .into_view()
+}
+
+#[component]
+fn AnimPanel() -> impl IntoView {
+    let ctx = use_context::<Ctx>().expect("ctx");
+    let ver = ctx.ver;
+
+    let ctx_new = ctx.clone();
+    let ctx_doc = ctx.clone();
+    let ctx_info = ctx.clone();
+    let info = move || {
+        let _ = ver.get();
+        ctx_info.read(|ed| match &ed.anim {
+            None => {
+                "Sin proyecto. Crea uno nuevo o convierte la imagen actual en objeto.".to_string()
+            }
+            Some(a) => format!(
+                "{} objetos · {} fotogramas · {:.0} fps",
+                a.objects.len(),
+                a.len(),
+                a.fps
+            ),
+        })
+    };
+
+    let ctx_show = ctx.clone();
+    let editor = move || {
+        let _ = ver.get();
+        if ctx_show.read(|ed| ed.anim.is_none()) {
+            ().into_view()
+        } else {
+            view! { <AnimEditor/> }.into_view()
+        }
+    };
+
+    view! {
+        <div class="panel-content">
+            <div class="panel-section">
+                <div class="section-head"><span>"Proyecto de animación"</span></div>
+                <div class="export-grid">
+                    <button class="btn primary small" on:click=move |_| actions::exec(&ctx_new, Command::AnimStart)>
+                        {icon("film")}
+                        <span>"Nuevo"</span>
+                    </button>
+                    <button class="btn small" title="Convierte la imagen actual en un objeto" on:click=move |_| actions::exec(&ctx_doc, Command::AnimFromDocument)>
+                        {icon("image")}
+                        <span>"Usar imagen"</span>
+                    </button>
+                </div>
+                <div class="section-note">{info}</div>
+            </div>
+            {editor}
+        </div>
+    }
+}
+
+#[component]
+fn AnimEditor() -> impl IntoView {
+    let ctx = use_context::<Ctx>().expect("ctx");
+    let ver = ctx.ver;
+
+    let ctx_max = ctx.clone();
+    let frame_max = move || {
+        let _ = ver.get();
+        ctx_max
+            .read(|ed| ed.anim_len().saturating_sub(1) as i32)
+            .max(0)
+    };
+    let ctx_counter = ctx.clone();
+    let counter = move || {
+        let _ = ver.get();
+        ctx_counter.read(|ed| format!("{} / {}", ed.anim_frame + 1, ed.anim_len().max(1)))
+    };
+    let ctx_value = ctx.clone();
+    let frame_value = move || {
+        let _ = ver.get();
+        ctx_value.read(|ed| ed.anim_frame)
+    };
+    let loop_now = ctx.read(|ed| ed.anim_loop);
+    let speed_index = (ctx.read(|ed| ed.anim_speed) * 100.0).round() as i32;
+    let fps_now = ctx.read(|ed| ed.anim.as_ref().map(|a| a.fps.round() as i32).unwrap_or(10));
+    let frames_now = ctx.read(|ed| ed.anim_len() as i32);
+
+    let ctx_toggle = ctx.clone();
+    let ctx_stop = ctx.clone();
+    let ctx_label = ctx.clone();
+    let ctx_seek = ctx.clone();
+
+    let ctx_rows = ctx.clone();
+    let rows = move || {
+        let _ = ver.get();
+        let (objects, selected) = ctx_rows.read(|ed| {
+            (
+                ed.anim
+                    .as_ref()
+                    .map(|a| {
+                        a.objects
+                            .iter()
+                            .map(|o| (o.name.clone(), o.visible))
+                            .collect::<Vec<_>>()
+                    })
+                    .unwrap_or_default(),
+                ed.anim_sel_obj,
+            )
+        });
+        objects
+            .into_iter()
+            .enumerate()
+            .map(|(index, (name, visible))| {
+                let label = name.clone();
+                let ctx_sel = ctx_rows.clone();
+                let ctx_eye = ctx_rows.clone();
+                let ctx_up = ctx_rows.clone();
+                let ctx_down = ctx_rows.clone();
+                let ctx_dup = ctx_rows.clone();
+                let ctx_del = ctx_rows.clone();
+                view! {
+                    <div class="obj-row" class:active=selected == Some(index)>
+                        <button
+                            class="obj-name"
+                            title="Seleccionar objeto"
+                            on:click=move |_| {
+                                ctx_sel.with(|ed| {
+                                    ed.anim_sel_obj = Some(index);
+                                    ed.status = format!("Objeto: {name}");
+                                });
+                            }
+                        >
+                            {label.clone()}
+                        </button>
+                        <button
+                            class="mini-btn"
+                            title="Visibilidad"
+                            on:click=move |_| {
+                                ctx_eye.with(|ed| {
+                                    if let Some(o) = ed.anim.as_mut().and_then(|a| a.objects.get_mut(index)) {
+                                        o.visible = !o.visible;
+                                    }
+                                    let frame = ed.anim_frame;
+                                    ed.apply_anim_frame(frame);
+                                });
+                            }
+                        >
+                            {if visible { icon("eye") } else { icon("eye-off") }}
+                        </button>
+                        <button class="mini-btn" title="Subir" on:click=move |_| {
+                            ctx_up.with(|ed| ed.anim_reorder_object(index, 1));
+                        }>{icon("up")}</button>
+                        <button class="mini-btn" title="Bajar" on:click=move |_| {
+                            ctx_down.with(|ed| ed.anim_reorder_object(index, -1));
+                        }>{icon("down")}</button>
+                        <button class="mini-btn" title="Duplicar" on:click=move |_| {
+                            ctx_dup.with(|ed| ed.anim_duplicate_object(index));
+                        }>{icon("duplicate")}</button>
+                        <button class="mini-btn" title="Eliminar" on:click=move |_| {
+                            ctx_del.with(|ed| ed.anim_delete_object(index));
+                        }>{icon("trash")}</button>
+                    </div>
+                }
+            })
+            .collect_view()
+    };
+
+    let ctx_obj_ctrl = ctx.clone();
+    let object_controls = move || {
+        let _ = ver.get();
+        let Some(index) = ctx_obj_ctrl.read(|ed| ed.anim_sel_obj) else {
+            return ().into_view();
+        };
+        let data = ctx_obj_ctrl.read(|ed| {
+            ed.anim
+                .as_ref()
+                .and_then(|a| a.objects.get(index))
+                .map(|o| {
+                    let frame = ed.anim_frame;
+                    let key = o.sample(frame);
+                    (
+                        key.x,
+                        key.y,
+                        key.rot,
+                        key.alpha,
+                        o.glyph.mode.index(),
+                        o.glyph.variants.iter().collect::<String>(),
+                        (o.glyph.speed * 10.0).round() as i32,
+                        o.has_key_at(frame),
+                        o.keys.len(),
+                    )
+                })
+        });
+        let Some((x, y, rot, alpha, mode, variants, speed, has_key, key_count)) = data else {
+            return ().into_view();
+        };
+
+        let x_set = move |ed: &mut crate::editor::Editor, v: i32| {
+            let frame = ed.anim_frame;
+            let y = ed
+                .anim
+                .as_ref()
+                .and_then(|a| a.objects.get(index))
+                .map(|o| o.sample(frame).y)
+                .unwrap_or(0);
+            ed.anim_set_object_pos(index, v, y);
+        };
+        let y_set = move |ed: &mut crate::editor::Editor, v: i32| {
+            let frame = ed.anim_frame;
+            let x = ed
+                .anim
+                .as_ref()
+                .and_then(|a| a.objects.get(index))
+                .map(|o| o.sample(frame).x)
+                .unwrap_or(0);
+            ed.anim_set_object_pos(index, x, v);
+        };
+        let rot_set = move |ed: &mut crate::editor::Editor, v: i32| {
+            ed.anim_modify_key(index, |key| key.rot = v);
+        };
+        let alpha_set = move |ed: &mut crate::editor::Editor, v: i32| {
+            ed.anim_modify_key(index, |key| key.alpha = v.clamp(0, 255) as u8);
+        };
+
+        let ctx_mode = ctx_obj_ctrl.clone();
+        let ctx_variants = ctx_obj_ctrl.clone();
+        let ctx_key = ctx_obj_ctrl.clone();
+        let ctx_remove_key = ctx_obj_ctrl.clone();
+
+        view! {
+            <div class="panel-section">
+                <div class="section-head">
+                    <span>"Objeto"</span>
+                    <span class="section-badge">
+                        {if has_key { format!("KEY · {key_count}") } else { format!("{key_count} keys") }}
+                    </span>
+                </div>
+                <div class="ctl-grid">
+                    {anim_number(&ctx_obj_ctrl, "X", x, -400, 400, x_set)}
+                    {anim_number(&ctx_obj_ctrl, "Y", y, -400, 400, y_set)}
+                    {anim_number(&ctx_obj_ctrl, "Giro", rot, -4, 4, rot_set)}
+                    {anim_number(&ctx_obj_ctrl, "Alfa", alpha as i32, 0, 255, alpha_set)}
+                </div>
+                <label class="ctl ctl-select" title="Animación de glifos">
+                    <span class="ctl-label">"Glifos"</span>
+                    <select on:change=move |ev| {
+                        if let Ok(v) = event_target_value(&ev).parse::<i32>() {
+                            ctx_mode.with(|ed| {
+                                if let Some(o) = ed.anim.as_mut().and_then(|a| a.objects.get_mut(index)) {
+                                    o.glyph.mode = crate::anim::GlyphMode::ALL
+                                        .get(v.clamp(0, 5) as usize)
+                                        .copied()
+                                        .unwrap_or(crate::anim::GlyphMode::Static);
+                                }
+                                let frame = ed.anim_frame;
+                                ed.apply_anim_frame(frame);
+                            });
+                        }
+                    }>
+                        {crate::anim::GlyphMode::ALL.into_iter().enumerate().map(|(i, m)| view! {
+                            <option value=i.to_string() selected=i as i32 == mode>{m.label()}</option>
+                        }).collect_view()}
+                    </select>
+                </label>
+                <label class="ctl ctl-text wide" title="Variantes de glifo">
+                    <span class="ctl-label">"Variantes"</span>
+                    <input
+                        type="text"
+                        prop:value=variants
+                        on:change=move |ev| {
+                            let text = event_target_value(&ev);
+                            ctx_variants.with(|ed| {
+                                if let Some(o) = ed.anim.as_mut().and_then(|a| a.objects.get_mut(index)) {
+                                    let chars: Vec<char> = text.chars().filter(|c| !c.is_whitespace()).collect();
+                                    if !chars.is_empty() {
+                                        o.glyph.variants = chars;
+                                    }
+                                }
+                                let frame = ed.anim_frame;
+                                ed.apply_anim_frame(frame);
+                            });
+                        }
+                    />
+                </label>
+                {anim_number(&ctx_obj_ctrl, "Velocidad ×10", speed, 0, 60, {
+                    move |ed: &mut crate::editor::Editor, v: i32| {
+                        if let Some(o) = ed.anim.as_mut().and_then(|a| a.objects.get_mut(index)) {
+                            o.glyph.speed = v as f32 / 10.0;
+                        }
+                        let frame = ed.anim_frame;
+                        ed.apply_anim_frame(frame);
+                    }
+                })}
+                <div class="export-grid">
+                    <button class="btn small" title="Fija un keyframe en el fotograma actual" on:click=move |_| {
+                        ctx_key.with(|ed| ed.anim_modify_key(index, |_| {}));
+                    }>{icon("keyframe")}" Fijar key"</button>
+                    <button class="btn small" title="Elimina el keyframe del fotograma actual" on:click=move |_| {
+                        let removed = ctx_remove_key.ed.borrow_mut().anim_remove_key(index);
+                        ctx_remove_key.with(|ed| {
+                            ed.status = if removed {
+                                "Keyframe eliminado".into()
+                            } else {
+                                "No hay keyframe en este fotograma".into()
+                            };
+                        });
+                    }>{icon("trash")}" Quitar key"</button>
+                </div>
+                <div class="section-note">
+                    "Cambia X/Y en distintos fotogramas para animar el movimiento. El giro rota los glifos 90° por paso."
+                </div>
+            </div>
+        }
+        .into_view()
+    };
+
+    let ctx_assets = ctx.clone();
+    let assets = move || {
+        let _ = ver.get();
+        let list: Vec<(usize, String)> = ctx_assets.read(|ed| {
+            ed.anim_assets
+                .iter()
+                .enumerate()
+                .map(|(i, a)| (i, a.name.clone()))
+                .collect()
+        });
+        list.into_iter()
+            .map(|(index, name)| {
+                let ctx_add = ctx_assets.clone();
+                view! {
+                    <button class="btn small" title="Añadir a la animación" on:click=move |_| {
+                        actions::exec(&ctx_add, Command::AnimAsset(index));
+                    }>{name}</button>
+                }
+            })
+            .collect_view()
+    };
+
+    let ctx_gif = ctx.clone();
+    let ctx_webm = ctx.clone();
+    let ctx_from_sel = ctx.clone();
+    let ctx_dup = ctx.clone();
+    let ctx_del = ctx.clone();
+
+    view! {
+        <div class="panel-section">
+            <div class="section-head"><span>"Reproducción"</span></div>
+            <div class="export-grid">
+                <button class="btn small" on:click=move |_| actions::exec(&ctx_toggle, Command::AnimPlayPause)>
+                    {move || {
+                        let _ = ver.get();
+                        if ctx_label.read(|ed| ed.anim_playing) { icon("pause") } else { icon("play") }
+                    }}
+                </button>
+                <button class="btn small" on:click=move |_| actions::exec(&ctx_stop, Command::AnimStop)>
+                    {icon("stop")}
+                </button>
+            </div>
+            <label class="ctl ctl-slider" title="Fotograma">
+                <span class="ctl-label">"Frame"</span>
+                <input
+                    type="range"
+                    min="0"
+                    max=move || frame_max().to_string()
+                    prop:value=move || frame_value().to_string()
+                    on:input=move |ev| {
+                        if let Ok(v) = event_target_value(&ev).parse::<usize>() {
+                            ctx_seek.with(|ed| {
+                                ed.pause_anim();
+                                ed.apply_anim_frame(v);
+                            });
+                        }
+                    }
+                />
+                <span class="ctl-value">{counter}</span>
+            </label>
+            <div class="ctl-grid">
+                {anim_number(&ctx, "FPS", fps_now, 1, 60, |ed, v| {
+                    if let Some(a) = ed.anim.as_mut() {
+                        a.fps = v as f64;
+                    }
+                })}
+                {anim_number(&ctx, "Frames", frames_now, 1, 600, |ed, v| {
+                    if let Some(a) = ed.anim.as_mut() {
+                        a.frames = v as usize;
+                    }
+                    let frame = ed.anim_frame.min(ed.anim_len().saturating_sub(1));
+                    ed.apply_anim_frame(frame);
+                })}
+            </div>
+            {check_box(&ctx, "Bucle", loop_now, |ed, v| ed.anim_loop = v)}
+            {select_field(
+                &ctx,
+                "Velocidad",
+                vec![("0.5×", 50), ("1×", 100), ("1.5×", 150), ("2×", 200)],
+                speed_index,
+                |ed, v| ed.anim_speed = v as f32 / 100.0,
+            )}
+        </div>
+
+        <div class="panel-section">
+            <div class="section-head"><span>"Objetos"</span></div>
+            <div class="export-grid">
+                <button class="btn small" title="Crea un objeto con la selección actual" on:click=move |_| {
+                    actions::exec(&ctx_from_sel, Command::AnimFromSelection);
+                }>{icon("object")}" Desde selección"</button>
+            </div>
+            <div class="obj-list">{rows}</div>
+            <div class="export-grid">
+                <button class="btn small" on:click=move |_| actions::exec(&ctx_dup, Command::AnimDuplicateObject)>
+                    {icon("duplicate")}" Duplicar"</button>
+                <button class="btn small" on:click=move |_| actions::exec(&ctx_del, Command::AnimDeleteObject)>
+                    {icon("trash")}" Borrar"</button>
+            </div>
+            {object_controls}
+        </div>
+
+        <div class="panel-section">
+            <div class="section-head"><span>"Assets integrados"</span></div>
+            <div class="asset-grid">{assets}</div>
+            <div class="section-note">
+                "Cada asset trae su animación de glifos. Insértalo y ajusta posición, giro y velocidad."
+            </div>
+        </div>
+
+        <div class="panel-section">
+            <div class="section-head"><span>"Exportar"</span></div>
+            <button class="btn primary full" on:click=move |_| actions::exec(&ctx_gif, Command::AnimExportGif)>
+                {icon("download")}
+                <span>"GIF animado"</span>
+            </button>
+            <button class="btn full" on:click=move |_| actions::exec(&ctx_webm, Command::AnimExportWebm)>
+                {icon("film")}
+                <span>"Vídeo WebM"</span>
+            </button>
+            <div class="section-note">
+                "El WebM se graba en tiempo real desde el canvas; dura lo que tardes en reproducir la animación."
             </div>
         </div>
     }

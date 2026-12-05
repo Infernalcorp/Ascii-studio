@@ -108,7 +108,7 @@ pub fn Toolbox() -> impl IntoView {
                         ctx_swap.with(|ed| std::mem::swap(&mut ed.opts.fg, &mut ed.opts.bg));
                     }
                 >
-                    "⇄"
+                    {icon("swap")}
                 </button>
             </div>
         }

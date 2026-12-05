@@ -1,6 +1,6 @@
-# ASCII Studio 3.1
+# ASCII Studio 3.2
 
-Editor profesional de imagen y vídeo en arte ASCII, instalable y actualizable
+Editor de arte ASCII para imagen, vídeo y animación, instalable y actualizable
 desde el launcher **Infernal Studio**.
 Está escrito en Rust: motor de conversión, celdas, capas, selecciones, historial y
 exportadores; la interfaz es Leptos (CSR → WebAssembly) sobre Canvas2D, sin
@@ -32,9 +32,18 @@ dependencias de Python.
   texto multilínea, formas, cuentagotas, mano y zoom; atajos tipo Photoshop.
 - **Exportación**: PNG a 1×–6×, TXT, HTML coloreado, SVG, ANSI y proyecto
   `.ascs.json`; en escritorio el guardado usa el diálogo nativo de Windows.
-- **Vídeo (MVP)**: abre MP4/WebM locales y decodifícalos con `<video>` + canvas
+- **Vídeo**: abre MP4/WebM locales y decodifícalos con `<video>` + canvas
   (sin ffmpeg), reproduce con velocidad y bucle, navega por fotogramas y exporta
   un **GIF animado** o el fotograma actual a PNG/TXT/HTML/SVG/ANSI.
+- **Animación (3.2)**: proyectos propios con objetos, keyframes de posición,
+  giro y opacidad, y **glifos animados** que rotan y se mezclan fotograma a
+  fotograma (`/` → `\` → `|` → `-`), con modos *mezclar, girar, ola, lluvia y
+  parpadeo*. Incluye assets predeterminados (spinner, lluvia, chispas, fuego,
+  olas, marco, estrella, cursor), reproducción en tiempo real, exportación
+  **GIF** y **WebM** sin ffmpeg.
+- **Herramienta V mejorada**: mueve solo la selección flotante, `Alt`+arrastrar
+  duplica, flechas desplazan 1 celda (`Shift` = 10) y en modo animación
+  selecciona y arrastra objetos directamente sobre el lienzo.
 
 ## Cómo se usa
 
@@ -44,6 +53,8 @@ dependencias de Python.
 4. Edita con las herramientas y exporta desde el panel **Exportar**.
 5. Para vídeo usa **Archivo → Abrir vídeo…** o el panel **Vídeo**: reproduce,
    cambia la velocidad, activa el bucle y pulsa **GIF animado**.
+6. Para animación abre el panel **Animación**, pulsa **Nuevo** (o **Usar imagen**),
+   elige un asset, ajusta X/Y en distintos fotogramas y exporta GIF o WebM.
 
 ### Atajos
 
@@ -84,6 +95,8 @@ ui/src/tools.rs      Herramientas y eventos de puntero
 ui/src/render.rs     Canvas: damero, capas, reglas, selección y export
 ui/src/io.rs         Carga de imagen/proyecto/vídeo y exportadores
 ui/src/video.rs      Modelo de vídeo (fotogramas ASCII)
+ui/src/anim.rs       Objetos, keyframes y animación de glifos
+ui/assets/anim/      Assets de animación incluidos en el binario
 ui/src/actions.rs    Comandos de menú, reproducción y atajos
 ui/src/components/   Shell, menús, paneles, modales y mesa de trabajo
 src-tauri/src/main.rs  Shell Tauri y guardado nativo
@@ -91,15 +104,16 @@ src-tauri/src/main.rs  Shell Tauri y guardado nativo
 
 ## Alcance y siguiente fase
 
-La 3.1 añade el **MVP de vídeo**: importación local sin sidecar, conversión de
-cada fotograma con el motor de imagen, reproducción con velocidad/bucle y
-exportación GIF. La 3.2 ampliará el vídeo con exportación MP4, timeline, claves de
-transformación, onion skin y audio. El proyecto anterior en Python (ASCII Video
-Studio 2.2.0) vive en `apps/ascii-video/`.
+La 3.2 añade el **editor de animación**: objetos con keyframes, glifos que rotan
+y se mezclan por fotograma, assets integrados, selección y arrastre de objetos
+sobre el lienzo, y exportación GIF + WebM sin ffmpeg. La 3.3 se centrará en
+timeline visual con arrastre de keyframes, onion skin, audio y más presets.
+El proyecto anterior en Python (ASCII Video Studio 2.2.0) vive en
+`apps/ascii-video/`.
 
 ## Apps de este repositorio
 
 | App | Versión | Tecnología | Ruta | Tags de release |
 | --- | --- | --- | --- | --- |
-| ASCII Studio (imagen + vídeo) | 3.1.0 | Rust + Leptos + Tauri | `src-tauri/`, `ui/` | `ascii-studio-v*` |
+| ASCII Studio (imagen + vídeo + animación) | 3.2.0 | Rust + Leptos + Tauri | `src-tauri/`, `ui/` | `ascii-studio-v*` |
 | ASCII Video Studio (legacy) | 2.2.0 | Python + PyQt6 | `apps/ascii-video/` | `ascii-v*` |

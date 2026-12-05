@@ -7,7 +7,7 @@ use web_sys::{CanvasRenderingContext2d, HtmlCanvasElement};
 
 use crate::editor::{Ctx, DragKind, Editor, BASE_CH, BASE_CW};
 use crate::engine::{self, GlyphSet, GH, GW};
-use crate::model::{Doc, Layer};
+use crate::model::{Cell, Doc, Layer, Rgb};
 
 const WORKSPACE: &str = "#141414";
 const RULER: &str = "#1d1d1d";
@@ -95,9 +95,37 @@ pub fn paint(ctx: &Ctx) {
 
     let ed = ctx.ed.borrow();
     draw_document(&g, &ed, w, h, dpr, pw, ph);
+    draw_anim_selection(&g, &ed);
     if ed.view.show_rulers {
         draw_rulers(&g, &ed, w, h);
     }
+}
+
+/// Recuadro del objeto animado seleccionado en el fotograma actual.
+fn draw_anim_selection(g: &CanvasRenderingContext2d, ed: &Editor) {
+    let Some(anim) = ed.anim.as_ref() else {
+        return;
+    };
+    let Some(index) = ed.anim_sel_obj else {
+        return;
+    };
+    let Some((x, y, cols, rows)) = anim.object_bounds(index, ed.anim_frame) else {
+        return;
+    };
+    let cw = BASE_CW as f64 * ed.view.zoom as f64;
+    let ch = BASE_CH as f64 * ed.view.zoom as f64;
+    let px = ed.view.pan_x as f64 + x as f64 * cw;
+    let py = ed.view.pan_y as f64 + y as f64 * ch;
+    g.save();
+    g.set_stroke_style_str(ACCENT);
+    g.set_line_width(1.5);
+    g.stroke_rect(
+        px - 1.0,
+        py - 1.0,
+        cols as f64 * cw + 2.0,
+        rows as f64 * ch + 2.0,
+    );
+    g.restore();
 }
 
 fn draw_document(
@@ -791,4 +819,67 @@ pub fn render_doc_canvas(doc: &Doc, scale: u32, transparent: bool) -> Option<Htm
         g.restore();
     }
     Some(canvas)
+}
+
+/// Crea un canvas del tamaño de un proyecto de animación.
+pub fn anim_canvas(cols: usize, rows: usize, scale: u32) -> Option<HtmlCanvasElement> {
+    let scale = scale.max(1);
+    let width = cols as u32 * GW as u32 * scale;
+    let height = rows as u32 * GH as u32 * scale;
+    new_canvas(width, height)
+}
+
+/// Dibuja una rejilla de celdas sobre un canvas ya existente. Se usa para
+/// alimentar `captureStream()` durante la grabación de vídeo.
+pub fn draw_cells_canvas(
+    canvas: &HtmlCanvasElement,
+    cells: &[Cell],
+    cols: usize,
+    rows: usize,
+    bg: Rgb,
+    scale: u32,
+) -> bool {
+    let scale = scale.max(1);
+    let cell_w = GW as u32 * scale;
+    let cell_h = GH as u32 * scale;
+    let width = cols as u32 * cell_w;
+    let height = rows as u32 * cell_h;
+    if canvas.width() != width || canvas.height() != height {
+        canvas.set_width(width);
+        canvas.set_height(height);
+    }
+    let Some(g) = ctx2d(canvas) else {
+        return false;
+    };
+    g.set_fill_style_str(&engine::hex(bg));
+    g.fill_rect(0.0, 0.0, width as f64, height as f64);
+    let font = (cell_h as f64 * 0.98).max(1.0);
+    g.set_font(&format!(
+        "{font}px 'JetBrains Mono', 'Cascadia Mono', Consolas, monospace"
+    ));
+    g.set_text_align("center");
+    g.set_text_baseline("middle");
+    for y in 0..rows {
+        for x in 0..cols {
+            let c = cells[y * cols + x];
+            if c.a == 0 && c.ba == 0 {
+                continue;
+            }
+            let px = x as f64 * cell_w as f64;
+            let py = y as f64 * cell_h as f64;
+            if c.ba > 0 {
+                g.set_fill_style_str(&rgba(c.bg, c.ba as f64 / 255.0));
+                g.fill_rect(px, py, cell_w as f64 + 0.4, cell_h as f64 + 0.4);
+            }
+            if c.a > 0 && c.ch != ' ' {
+                g.set_fill_style_str(&rgba(c.fg, c.a as f64 / 255.0));
+                let _ = g.fill_text(
+                    &c.ch.to_string(),
+                    px + cell_w as f64 / 2.0,
+                    py + cell_h as f64 / 2.0,
+                );
+            }
+        }
+    }
+    true
 }

@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ui:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            .
+            ui
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install Trunk
+        uses: taiki-e/install-action@v2
+        with:
+          tool: trunk
+      - name: Clippy UI
+        working-directory: ui
+        run: cargo clippy --target wasm32-unknown-unknown -- -D warnings
+      - name: Build UI
+        working-directory: ui
+        run: trunk build --release
+
+  app:
+    runs-on: windows-latest
+    needs: ui
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            .
+            ui
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install Trunk
+        uses: taiki-e/install-action@v2
+        with:
+          tool: trunk
+      - name: Build UI bundle
+        working-directory: ui
+        run: trunk build --release
+      - name: Check Tauri shell
+        run: cargo check -p ascii-studio --features custom-protocol

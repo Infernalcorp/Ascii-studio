@@ -1880,3 +1880,95 @@ button {
     min-height: 300px;
   }
 }
+
+/* --- Animación 3.2 --- */
+.section-badge {
+  margin-left: auto;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 1px 6px;
+}
+
+.ctl-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin: 8px 0;
+}
+
+.ctl-num input {
+  width: 100%;
+}
+
+.obj-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 8px 0;
+  max-height: 190px;
+  overflow-y: auto;
+}
+
+.obj-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 4px;
+  border-radius: 5px;
+  border: 1px solid transparent;
+}
+
+.obj-row:hover {
+  background: var(--panel-2);
+}
+
+.obj-row.active {
+  background: var(--panel-3);
+  border-color: var(--border-2);
+}
+
+.obj-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+  background: none;
+  border: 0;
+  color: var(--text);
+  font: inherit;
+  font-size: 11px;
+  padding: 2px 2px;
+  cursor: pointer;
+}
+
+.obj-row.active .obj-name {
+  color: #fff;
+}
+
+.obj-row .mini-btn {
+  opacity: 0.65;
+}
+
+.obj-row:hover .mini-btn,
+.obj-row.active .mini-btn {
+  opacity: 1;
+}
+
+.asset-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin: 8px 0;
+}
+
+.asset-grid .btn {
+  justify-content: flex-start;
+  text-align: left;
+  font-size: 11px;
+}

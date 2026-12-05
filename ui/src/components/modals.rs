@@ -446,13 +446,15 @@ fn AboutModal() -> impl IntoView {
 #[component]
 fn ShortcutsModal() -> impl IntoView {
     let ctx = use_context::<Ctx>().expect("ctx");
-    let rows: [(&str, &str); 22] = [
+    let rows: [(&str, &str); 25] = [
         ("V / B / E", "Mover · lápiz · borrador"),
         ("G / R", "Relleno · degradado"),
         ("T / U", "Texto · formas"),
         ("M / L", "Selección rectangular · lazo"),
         ("W / O", "Varita mágica · selección de objeto"),
         ("I / H / Z", "Cuentagotas · mano · zoom"),
+        ("Flechas / Shift+Flechas", "Mover 1 celda · 10 celdas"),
+        ("Alt + arrastrar (V)", "Duplicar la selección"),
         ("Espacio + arrastrar", "Mover la vista"),
         ("Rueda", "Zoom centrado en el cursor"),
         ("Ctrl+Z / Ctrl+Y", "Deshacer · rehacer"),
@@ -469,6 +471,7 @@ fn ShortcutsModal() -> impl IntoView {
         ("Ctrl+O / Ctrl+S", "Abrir imagen · guardar proyecto"),
         ("Ctrl+E", "Exportar PNG"),
         ("Esc", "Cerrar modal o cancelar selección"),
+        ("V en Animación", "Seleccionar y arrastrar objetos"),
     ];
     let body = view! {
         <div class="shortcuts">

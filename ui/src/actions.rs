@@ -25,6 +25,18 @@ pub enum Command {
     VideoPlayPause,
     VideoStop,
     VideoExportGif,
+    AnimStart,
+    AnimPlayPause,
+    AnimStop,
+    AnimExportGif,
+    AnimExportWebm,
+    AnimAsset(usize),
+    AnimFromSelection,
+    AnimFromDocument,
+    AnimDeleteObject,
+    AnimDuplicateObject,
+    AnimRemoveKey,
+    Nudge(i32, i32),
     ImportSettings,
     Reconvert,
     Undo,
@@ -126,6 +138,136 @@ pub fn exec(ctx: &Ctx, cmd: Command) {
                 },
                 std::time::Duration::from_millis(80),
             );
+        }
+        Command::AnimStart => {
+            ctx.ed.borrow_mut().anim_start();
+            ctx.fit();
+        }
+        Command::AnimPlayPause => {
+            let (exists, playing) = ctx.read(|ed| (ed.anim.is_some(), ed.anim_playing));
+            if !exists {
+                ctx.with(|ed| ed.status = "Pulsa «Nuevo proyecto» para empezar".into());
+                return;
+            }
+            if playing {
+                ctx.with(|ed| {
+                    ed.pause_anim();
+                    ed.status = "Animación en pausa".into();
+                });
+            } else {
+                let token = ctx.with(|ed| {
+                    if ed.anim_frame + 1 >= ed.anim_len() {
+                        ed.apply_anim_frame(0);
+                    }
+                    ed.anim_playing = true;
+                    ed.anim_play_token = ed.anim_play_token.wrapping_add(1);
+                    ed.status = "Reproduciendo animación".into();
+                    ed.anim_play_token
+                });
+                start_anim_playback(ctx.clone(), token);
+            }
+        }
+        Command::AnimStop => {
+            ctx.with(|ed| {
+                ed.pause_anim();
+                if ed.anim.is_some() {
+                    ed.apply_anim_frame(0);
+                }
+                ed.status = "Animación detenida".into();
+            });
+        }
+        Command::AnimExportGif => {
+            if ctx.read(|ed| ed.anim.is_none()) {
+                ctx.with(|ed| ed.status = "Crea un proyecto de animación primero".into());
+                return;
+            }
+            ctx.with(|ed| {
+                ed.pause_anim();
+                ed.status = "Generando GIF animado…".into();
+            });
+            let ctx2 = ctx.clone();
+            leptos::set_timeout(
+                move || {
+                    let result = {
+                        let ed = ctx2.ed.borrow();
+                        io::export_anim_gif(&ed)
+                    };
+                    ctx2.with(|ed| match result {
+                        Ok(name) => ed.status = format!("GIF exportado: {name}"),
+                        Err(e) => ed.status = format!("GIF: {e}"),
+                    });
+                },
+                std::time::Duration::from_millis(80),
+            );
+        }
+        Command::AnimExportWebm => {
+            if ctx.read(|ed| ed.anim.is_none()) {
+                ctx.with(|ed| ed.status = "Crea un proyecto de animación primero".into());
+                return;
+            }
+            ctx.with(|ed| {
+                ed.pause_anim();
+                ed.status = "Grabando WebM…".into();
+            });
+            let ctx2 = ctx.clone();
+            let cb_ctx = ctx.clone();
+            {
+                let ed = ctx2.ed.borrow();
+                io::export_anim_webm(&ed, move |result| {
+                    cb_ctx.with(|ed| match result {
+                        Ok(name) => ed.status = format!("WebM exportado: {name}"),
+                        Err(e) => ed.status = format!("WebM: {e}"),
+                    });
+                });
+            }
+        }
+        Command::AnimAsset(index) => {
+            let result = ctx.ed.borrow_mut().anim_add_asset(index);
+            if let Err(e) = result {
+                ctx.with(|ed| ed.status = e);
+            }
+            ctx.fit();
+        }
+        Command::AnimFromSelection => {
+            let result = ctx.ed.borrow_mut().anim_object_from_selection();
+            ctx.with(|ed| match result {
+                Ok(()) => ed.status = "Objeto creado desde la selección".into(),
+                Err(e) => ed.status = e,
+            });
+            ctx.fit();
+        }
+        Command::AnimFromDocument => {
+            let result = ctx.ed.borrow_mut().anim_object_from_document();
+            ctx.with(|ed| match result {
+                Ok(()) => ed.status = "Imagen actual convertida en objeto".into(),
+                Err(e) => ed.status = e,
+            });
+            ctx.fit();
+        }
+        Command::AnimDeleteObject => {
+            if let Some(index) = ctx.read(|ed| ed.anim_sel_obj) {
+                ctx.ed.borrow_mut().anim_delete_object(index);
+            }
+        }
+        Command::AnimDuplicateObject => {
+            if let Some(index) = ctx.read(|ed| ed.anim_sel_obj) {
+                ctx.ed.borrow_mut().anim_duplicate_object(index);
+            }
+        }
+        Command::AnimRemoveKey => {
+            if let Some(index) = ctx.read(|ed| ed.anim_sel_obj) {
+                let removed = ctx.ed.borrow_mut().anim_remove_key(index);
+                ctx.with(|ed| {
+                    ed.status = if removed {
+                        "Keyframe eliminado".into()
+                    } else {
+                        "No hay keyframe en este fotograma".into()
+                    };
+                });
+            }
+        }
+        Command::Nudge(dx, dy) => {
+            ctx.ed.borrow_mut().nudge(dx, dy);
         }
         Command::OpenProject => click_input("file-project"),
         Command::SaveProject => {
@@ -408,6 +550,52 @@ fn start_video_playback(ctx: Ctx, token: u64) {
                     ed.apply_video_frame(0);
                 } else {
                     ed.video_playing = false;
+                    finished = true;
+                }
+            });
+            if finished {
+                break;
+            }
+        }
+    });
+}
+
+fn start_anim_playback(ctx: Ctx, token: u64) {
+    spawn_local(async move {
+        loop {
+            let (playing, still, fps, speed) = ctx.read(|ed| {
+                (
+                    ed.anim_playing,
+                    ed.anim_play_token == token,
+                    ed.anim.as_ref().map(|a| a.fps).unwrap_or(10.0),
+                    ed.anim_speed.max(0.1) as f64,
+                )
+            });
+            if !playing || !still {
+                break;
+            }
+            let delay = (1000.0 / (fps.max(1.0) * speed))
+                .round()
+                .clamp(16.0, 4000.0) as u32;
+            TimeoutFuture::new(delay).await;
+
+            let mut finished = false;
+            ctx.with(|ed| {
+                if !ed.anim_playing || ed.anim_play_token != token {
+                    return;
+                }
+                let len = ed.anim_len();
+                if len == 0 {
+                    ed.anim_playing = false;
+                    return;
+                }
+                let next = ed.anim_frame + 1;
+                if next < len {
+                    ed.apply_anim_frame(next);
+                } else if ed.anim_loop {
+                    ed.apply_anim_frame(0);
+                } else {
+                    ed.anim_playing = false;
                     finished = true;
                 }
             });

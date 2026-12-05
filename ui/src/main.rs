@@ -10,6 +10,7 @@
 #![allow(clippy::too_many_arguments)]
 
 mod actions;
+mod anim;
 mod components;
 mod editor;
 mod engine;
@@ -211,6 +212,17 @@ fn install_keyboard(ctx: Ctx) {
             "Delete" | "Backspace" => {
                 ev.prevent_default();
                 actions::exec(&ctx_key, actions::Command::Delete);
+            }
+            "ArrowUp" | "ArrowDown" | "ArrowLeft" | "ArrowRight" => {
+                ev.prevent_default();
+                let d = if shift { 10 } else { 1 };
+                let (dx, dy) = match key.as_str() {
+                    "ArrowUp" => (0, -d),
+                    "ArrowDown" => (0, d),
+                    "ArrowLeft" => (-d, 0),
+                    _ => (d, 0),
+                };
+                actions::exec(&ctx_key, actions::Command::Nudge(dx, dy));
             }
             "F1" => {
                 ev.prevent_default();

@@ -11,6 +11,7 @@ use web_sys::{
     HtmlImageElement, HtmlVideoElement, ImageData,
 };
 
+use crate::anim::AnimDoc;
 use crate::editor::Editor;
 use crate::engine::{self, ImportSettings};
 use crate::model::{Cell, Doc};
@@ -49,6 +50,8 @@ pub struct ProjectFile {
     pub doc: Doc,
     pub import: ImportSettings,
     pub charset: usize,
+    #[serde(default)]
+    pub anim: Option<AnimDoc>,
 }
 
 fn document() -> Option<web_sys::Document> {
@@ -416,10 +419,11 @@ pub fn read_project(file: File, cb: impl FnOnce(Result<ProjectFile, String>) + '
 pub fn project_json(ed: &Editor) -> Result<String, String> {
     let project = ProjectFile {
         app: APP_ID.into(),
-        version: 1,
+        version: 2,
         doc: ed.doc.clone(),
         import: ed.import.clone(),
         charset: ed.import.charset,
+        anim: ed.anim.clone(),
     };
     serde_json::to_string(&project).map_err(|e| e.to_string())
 }
@@ -690,6 +694,164 @@ pub fn export_gif(ed: &Editor) -> Result<String, String> {
     let name = format!("{}.gif", safe_name(&clip.name));
     download_bytes(&name, "image/gif", &out);
     Ok(name)
+}
+
+/// Exporta toda la animación (objetos + glifos) como GIF.
+pub fn export_anim_gif(ed: &Editor) -> Result<String, String> {
+    let anim = ed.anim.as_ref().ok_or("No hay proyecto de animación")?;
+    if anim.objects.is_empty() {
+        return Err("Añade al menos un objeto a la animación".into());
+    }
+    if anim.len() > 300 {
+        return Err("Máximo 300 fotogramas para GIF; baja la duración".into());
+    }
+    let base_w = anim.cols * engine::GW;
+    let scale = (620usize / base_w.max(1)).clamp(1, 3) as u32;
+    let width = (base_w * scale as usize).max(1) as u16;
+    let height = (anim.rows * engine::GH * scale as usize).max(1) as u16;
+    let delay = ((100.0 / anim.fps.max(1.0)).round() as u16).max(2);
+
+    let mut out: Vec<u8> = Vec::new();
+    {
+        let mut encoder =
+            gif::Encoder::new(&mut out, width, height, &[]).map_err(|e| format!("GIF: {e}"))?;
+        encoder
+            .set_repeat(gif::Repeat::Infinite)
+            .map_err(|e| format!("GIF: {e}"))?;
+        for index in 0..anim.len() {
+            let cells = anim.compose(index);
+            let mut doc = Doc::new(anim.cols, anim.rows);
+            doc.bg = anim.bg;
+            if let Some(layer) = doc.active_layer_mut() {
+                layer.cells = cells;
+            }
+            let canvas = crate::render::render_doc_canvas(&doc, scale, false)
+                .ok_or("No se pudo dibujar un fotograma")?;
+            let ctx = canvas
+                .get_context("2d")
+                .ok()
+                .flatten()
+                .and_then(|c| c.dyn_into::<CanvasRenderingContext2d>().ok())
+                .ok_or("No hay contexto 2D")?;
+            let data = ctx
+                .get_image_data(0.0, 0.0, width as f64, height as f64)
+                .map_err(|_| "No se pudieron leer los píxeles del GIF".to_string())?;
+            let mut rgba = data.data();
+            let mut frame = gif::Frame::from_rgba_speed(width, height, &mut rgba, 30);
+            frame.delay = delay;
+            encoder
+                .write_frame(&frame)
+                .map_err(|e| format!("GIF: {e}"))?;
+        }
+    }
+
+    let name = format!("{}.gif", safe_name(&anim.name));
+    download_bytes(&name, "image/gif", &out);
+    Ok(name)
+}
+
+/// Graba la animación a WebM con `captureStream` + `MediaRecorder`, sin ffmpeg.
+pub fn export_anim_webm(ed: &Editor, cb: impl FnOnce(Result<String, String>) + 'static) {
+    use web_sys::{BlobEvent, MediaRecorder, MediaRecorderOptions};
+
+    let Some(anim) = ed.anim.as_ref() else {
+        cb(Err("No hay proyecto de animación".into()));
+        return;
+    };
+    if anim.objects.is_empty() {
+        cb(Err("Añade al menos un objeto a la animación".into()));
+        return;
+    }
+    if anim.len() > 600 {
+        cb(Err("Máximo 600 fotogramas por grabación".into()));
+        return;
+    }
+    let cols = anim.cols;
+    let rows = anim.rows;
+    let fps = anim.fps.max(1.0);
+    let bg = anim.bg;
+    let name = anim.name.clone();
+    let frames: Vec<Vec<Cell>> = (0..anim.len()).map(|f| anim.compose(f)).collect();
+
+    let base_w = cols * engine::GW;
+    let scale = (640usize / base_w.max(1)).clamp(1, 3) as u32;
+    let Some(canvas) = crate::render::anim_canvas(cols, rows, scale) else {
+        cb(Err("No se pudo crear el canvas".into()));
+        return;
+    };
+    if !crate::render::draw_cells_canvas(&canvas, &frames[0], cols, rows, bg, scale) {
+        cb(Err("No se pudo dibujar el primer fotograma".into()));
+        return;
+    }
+    let Ok(stream) = canvas.capture_stream_with_frame_request_rate(fps) else {
+        cb(Err("WebView2 no permite capturar el canvas".into()));
+        return;
+    };
+    let options = MediaRecorderOptions::new();
+    let Ok(recorder) =
+        MediaRecorder::new_with_media_stream_and_media_recorder_options(&stream, &options)
+    else {
+        cb(Err("MediaRecorder no está disponible".into()));
+        return;
+    };
+    if recorder.start_with_time_slice(250).is_err() {
+        cb(Err("No se pudo iniciar la grabación".into()));
+        return;
+    }
+
+    let chunks: Rc<RefCell<Vec<Blob>>> = Rc::new(RefCell::new(Vec::new()));
+    let chunks_data = chunks.clone();
+    let on_data = Closure::<dyn FnMut(BlobEvent)>::new(move |event: BlobEvent| {
+        if let Some(blob) = event.data() {
+            chunks_data.borrow_mut().push(blob);
+        }
+    });
+    recorder.set_ondataavailable(Some(on_data.as_ref().unchecked_ref()));
+    on_data.forget();
+
+    let pending = Rc::new(RefCell::new(Some(cb)));
+    let chunks_stop = chunks.clone();
+    let pending_stop = pending.clone();
+    let on_stop = Closure::once(move || {
+        let parts = chunks_stop.borrow().clone();
+        let pending = pending_stop.clone();
+        wasm_bindgen_futures::spawn_local(async move {
+            let mut bytes: Vec<u8> = Vec::new();
+            for part in parts {
+                if let Ok(buffer) = wasm_bindgen_futures::JsFuture::from(part.array_buffer()).await
+                {
+                    let array = js_sys::Uint8Array::new(&buffer);
+                    let mut chunk = vec![0u8; array.length() as usize];
+                    array.copy_to(&mut chunk);
+                    bytes.extend_from_slice(&chunk);
+                }
+            }
+            let result = if bytes.is_empty() {
+                Err("La grabación quedó vacía".into())
+            } else {
+                let file = format!("{}.webm", safe_name(&name));
+                download_bytes(&file, "video/webm", &bytes);
+                Ok(file)
+            };
+            if let Some(cb) = pending.borrow_mut().take() {
+                cb(result);
+            }
+        });
+    });
+    recorder.set_onstop(Some(on_stop.as_ref().unchecked_ref()));
+    on_stop.forget();
+
+    let recorder_draw = recorder.clone();
+    wasm_bindgen_futures::spawn_local(async move {
+        for cells in frames {
+            let _ = crate::render::draw_cells_canvas(&canvas, &cells, cols, rows, bg, scale);
+            let delay = (1000.0 / fps).round().max(16.0) as u32;
+            gloo_timers::future::TimeoutFuture::new(delay).await;
+        }
+        // Margen para que el último fotograma llegue al codificador.
+        gloo_timers::future::TimeoutFuture::new(180).await;
+        let _ = recorder_draw.stop();
+    });
 }
 
 fn canvas_to_png(canvas: HtmlCanvasElement, cb: impl FnOnce(Vec<u8>) + 'static) {

@@ -6,7 +6,7 @@ use web_sys::{File, MouseEvent, ResizeObserver};
 
 use crate::actions::{self, Command};
 use crate::components::icon;
-use crate::editor::{Ctx, Modal};
+use crate::editor::{Ctx, Modal, PanelTab};
 use crate::io;
 use crate::tools;
 
@@ -30,6 +30,12 @@ pub fn handle_file(ctx: &Ctx, file: File) {
                 ctx2.with(|ed| {
                     ed.doc = project.doc;
                     ed.import = project.import;
+                    ed.anim = project.anim;
+                    if ed.anim.is_some() {
+                        ed.anim_frame = 0;
+                        ed.anim_sel_obj = None;
+                        ed.panel = PanelTab::Anim;
+                    }
                     ed.rebuild_glyphs();
                     let (w, h) = (ed.doc.width, ed.doc.height);
                     ed.selection.reset(w, h);
@@ -208,7 +214,7 @@ pub fn Workspace() -> impl IntoView {
                     <div class="welcome-kicker">"INFERNAL STUDIO · MÓDULO 03"</div>
                     <h1 class="welcome-title">"ASCII"<span>"STUDIO"</span></h1>
                     <p class="welcome-lead">
-                        "Editor profesional de imagen en arte ASCII. Motor shape-match calibrado, capas, selección inteligente y exportación para terminal, web y print."
+                        "Editor de arte ASCII para imagen, vídeo y animación. Motor shape-match calibrado, capas, selección inteligente, glifos animados y exportación para terminal, web y vídeo."
                     </p>
                     <div class="welcome-actions">
                         <button class="btn primary big" on:click=move |_| actions::exec(&ctx_open, Command::OpenImage)>
@@ -220,14 +226,15 @@ pub fn Workspace() -> impl IntoView {
                             <span>"Nuevo documento"</span>
                         </button>
                         <button class="btn ghost big" on:click=move |_| actions::exec(&ctx_keys, Command::Shortcuts)>
-                            "Atajos"
+                            {icon("shortcuts")}
+                            <span>"Atajos"</span>
                         </button>
                     </div>
                     <div class="welcome-tags">
                         <span>"SHAPE MATCH"</span>
                         <span>"CAPAS + MEZCLAS"</span>
-                        <span>"VARITA + OBJETO"</span>
-                        <span>"PNG · SVG · ANSI"</span>
+                        <span>"GLIFOS ANIMADOS"</span>
+                        <span>"GIF · WEBM · PNG"</span>
                     </div>
                     <div class="welcome-drop">
                         "Arrastra un PNG, JPG, WebP o un proyecto .ascs.json a la mesa de trabajo"

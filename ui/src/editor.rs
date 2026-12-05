@@ -8,6 +8,7 @@ use leptos::*;
 use wasm_bindgen::JsCast;
 use web_sys::ImageData;
 
+use crate::anim::{AnimAsset, AnimDoc, AnimObject, Key};
 use crate::engine::{
     self, charset_chars, convert_image, ConvertMode, Dither, GlyphSet, ImportSettings, CHARSETS,
     PALETTES,
@@ -26,6 +27,7 @@ pub enum PanelTab {
     History,
     Export,
     Video,
+    Anim,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -69,6 +71,7 @@ pub enum DragKind {
     Move,
     Gradient,
     Eyedropper,
+    AnimMove,
 }
 
 pub struct Drag {
@@ -79,8 +82,12 @@ pub struct Drag {
     pub start_screen: (f32, f32),
     pub lasso: Vec<(i32, i32)>,
     pub layer_snapshot: Option<Vec<Cell>>,
+    pub move_mask: Option<Vec<u8>>,
+    pub object: Option<usize>,
+    pub obj_start: (i32, i32),
     pub recorded: bool,
     pub shift: bool,
+    pub alt: bool,
     pub base_mask: Option<Vec<u8>>,
 }
 
@@ -155,6 +162,14 @@ pub struct Editor {
     pub video_speed: f32,
     pub video_fps: f64,
     pub video_play_token: u64,
+    pub anim: Option<AnimDoc>,
+    pub anim_frame: usize,
+    pub anim_playing: bool,
+    pub anim_loop: bool,
+    pub anim_speed: f32,
+    pub anim_play_token: u64,
+    pub anim_sel_obj: Option<usize>,
+    pub anim_assets: Vec<AnimAsset>,
 }
 
 impl Editor {
@@ -192,6 +207,14 @@ impl Editor {
             video_speed: 1.0,
             video_fps: 10.0,
             video_play_token: 0,
+            anim: None,
+            anim_frame: 0,
+            anim_playing: false,
+            anim_loop: true,
+            anim_speed: 1.0,
+            anim_play_token: 0,
+            anim_sel_obj: None,
+            anim_assets: crate::anim::builtin_assets(),
         };
         ed.seed_welcome();
         ed
@@ -491,6 +514,497 @@ impl Editor {
         self.video_play_token = self.video_play_token.wrapping_add(1);
     }
 
+    // ---- Animación ------------------------------------------------------
+
+    pub fn anim_len(&self) -> usize {
+        self.anim.as_ref().map(|a| a.len()).unwrap_or(0)
+    }
+
+    /// Crea un proyecto de animación vacío con el tamaño del documento actual.
+    /// Si ya hay una imagen, se conserva como objeto de fondo.
+    pub fn anim_start(&mut self) {
+        let w = self.doc.width;
+        let h = self.doc.height;
+        let mut art = vec![vec![Cell::default(); w]; h];
+        let mut any = false;
+        for (y, row) in art.iter_mut().enumerate() {
+            for (x, slot) in row.iter_mut().enumerate() {
+                if let Some(c) = self.doc.composite(x, y) {
+                    if c.a > 0 && c.ch != ' ' {
+                        *slot = c;
+                        any = true;
+                    }
+                }
+            }
+        }
+        let mut anim = AnimDoc::new(w, h);
+        anim.bg = self.import.bg;
+        anim.name = self.doc.name.clone();
+        if any {
+            let mut object = AnimObject::new(0, "Fondo", art);
+            object.set_key(Key::new(0, 0, 0));
+            anim.add_object(object);
+        }
+        self.load_anim(anim);
+        self.status = "Proyecto de animación creado".into();
+    }
+
+    pub fn load_anim(&mut self, anim: AnimDoc) {
+        let (cols, rows, name) = (anim.cols, anim.rows, anim.name.clone());
+        self.anim = Some(anim);
+        self.anim_frame = 0;
+        self.anim_playing = false;
+        self.anim_play_token = self.anim_play_token.wrapping_add(1);
+        self.anim_sel_obj = None;
+        self.doc = Doc::new(cols, rows);
+        self.doc.name = name;
+        self.doc.bg = self.import.bg;
+        if let Some(layer) = self.doc.active_layer_mut() {
+            layer.name = "Animación".into();
+        }
+        self.history = History::new();
+        self.selection.reset(cols, rows);
+        self.show_welcome = false;
+        self.modal = Modal::None;
+        self.panel = PanelTab::Anim;
+        self.apply_anim_frame(0);
+    }
+
+    /// Garantiza que hay un proyecto de animación (sin tocar el historial).
+    pub fn ensure_anim(&mut self) {
+        if self.anim.is_some() {
+            return;
+        }
+        let mut anim = AnimDoc::new(self.doc.width, self.doc.height);
+        anim.bg = self.import.bg;
+        anim.name = self.doc.name.clone();
+        self.anim = Some(anim);
+        self.anim_frame = 0;
+        self.anim_sel_obj = None;
+        self.panel = PanelTab::Anim;
+        self.normalize_doc_for_anim();
+    }
+
+    /// Deja el documento con una sola capa del tamaño del proyecto, para que la
+    /// previsualización no mezcle restos de capas anteriores.
+    fn normalize_doc_for_anim(&mut self) {
+        let Some(anim) = self.anim.as_ref() else {
+            return;
+        };
+        let (cols, rows, name) = (anim.cols, anim.rows, anim.name.clone());
+        let mut doc = Doc::new(cols, rows);
+        doc.name = name;
+        doc.bg = self.import.bg;
+        if let Some(layer) = doc.active_layer_mut() {
+            layer.name = "Animación".into();
+        }
+        self.doc = doc;
+        self.selection.reset(cols, rows);
+    }
+
+    /// Sincroniza el documento visible con el tamaño del proyecto.
+    fn sync_anim_doc(&mut self) {
+        let Some(anim) = self.anim.as_ref() else {
+            return;
+        };
+        let (cols, rows, name) = (anim.cols, anim.rows, anim.name.clone());
+        if self.doc.width != cols || self.doc.height != rows {
+            self.doc.resize(cols, rows);
+            self.selection.reset(cols, rows);
+        }
+        if self.doc.name != name {
+            self.doc.name = name;
+        }
+        if self.doc.layers.is_empty() {
+            self.doc.add_layer("Animación");
+        }
+    }
+
+    /// Compone un fotograma de la animación y lo copia al documento activo.
+    pub fn apply_anim_frame(&mut self, index: usize) {
+        let Some(anim) = self.anim.as_ref() else {
+            return;
+        };
+        let index = index.min(anim.len() - 1);
+        let (cells, cols, rows) = (anim.compose(index), anim.cols, anim.rows);
+        if self.doc.width != cols || self.doc.height != rows {
+            self.doc.resize(cols, rows);
+            self.selection.reset(cols, rows);
+        }
+        if self.doc.layers.is_empty() {
+            self.doc.add_layer("Animación");
+        }
+        if let Some(layer) = self.doc.active_layer_mut() {
+            layer.cells = cells;
+        }
+        self.anim_frame = index;
+    }
+
+    pub fn pause_anim(&mut self) {
+        self.anim_playing = false;
+        self.anim_play_token = self.anim_play_token.wrapping_add(1);
+    }
+
+    pub fn anim_object(&self, index: usize) -> Option<&AnimObject> {
+        self.anim.as_ref().and_then(|a| a.objects.get(index))
+    }
+
+    pub fn anim_hit_test(&self, x: i32, y: i32) -> Option<usize> {
+        self.anim
+            .as_ref()
+            .and_then(|a| a.hit_test(x, y, self.anim_frame))
+    }
+
+    /// Añade un asset integrado centrado en el lienzo.
+    pub fn anim_add_asset(&mut self, index: usize) -> Result<(), String> {
+        let asset = self
+            .anim_assets
+            .get(index)
+            .cloned()
+            .ok_or("Asset desconocido")?;
+        self.ensure_anim();
+        self.sync_anim_doc();
+        let mut object = AnimObject::new(0, asset.name.clone(), asset.art.clone());
+        object.glyph = asset.glyph.clone();
+        object.drift = asset.drift;
+        let (w, h) = object.art_size();
+        let frame = self.anim_frame;
+        let (cols, rows) = self
+            .anim
+            .as_ref()
+            .map(|a| (a.cols, a.rows))
+            .unwrap_or((self.doc.width, self.doc.height));
+        object.set_key(Key::new(
+            frame,
+            ((cols as i32 - w as i32) / 2).max(0),
+            ((rows as i32 - h as i32) / 2).max(0),
+        ));
+        let index = self.anim.as_mut().ok_or("Sin proyecto")?.add_object(object);
+        self.anim_sel_obj = Some(index);
+        self.apply_anim_frame(frame);
+        self.status = format!("Asset añadido: {}", asset.name);
+        Ok(())
+    }
+
+    /// Glifos más frecuentes dentro de la selección (para autogenerar el efecto).
+    pub fn anim_selection_glyphs(&self) -> Vec<char> {
+        let w = self.doc.width;
+        let h = self.doc.height;
+        let mut counts: Vec<(char, usize)> = Vec::new();
+        if let Some(layer) = self.doc.active_layer() {
+            for y in 0..h {
+                for x in 0..w {
+                    if !self.selection.contains(x, y, w) {
+                        continue;
+                    }
+                    let c = layer.at(x, y, w);
+                    if c.a == 0 || c.ch == ' ' {
+                        continue;
+                    }
+                    if let Some(entry) = counts.iter_mut().find(|(ch, _)| *ch == c.ch) {
+                        entry.1 += 1;
+                    } else {
+                        counts.push((c.ch, 1));
+                    }
+                }
+            }
+        }
+        counts.sort_by_key(|a| std::cmp::Reverse(a.1));
+        counts.into_iter().take(8).map(|(ch, _)| ch).collect()
+    }
+
+    /// Convierte la selección (o el contenido visible) en un objeto animable.
+    pub fn anim_object_from_selection(&mut self) -> Result<(), String> {
+        let w = self.doc.width;
+        let h = self.doc.height;
+        let bounds = if self.selection.active {
+            self.selection.bounds(w, h)
+        } else {
+            None
+        };
+        let (x0, y0, x1, y1) = match bounds {
+            Some(b) => b,
+            None => {
+                let layer = self.doc.active_layer().ok_or("Sin capa activa")?;
+                let mut min = (usize::MAX, usize::MAX);
+                let mut max = (0usize, 0usize);
+                let mut any = false;
+                for y in 0..h {
+                    for x in 0..w {
+                        let c = layer.at(x, y, w);
+                        if c.a > 0 && c.ch != ' ' {
+                            any = true;
+                            min = (min.0.min(x), min.1.min(y));
+                            max = (max.0.max(x), max.1.max(y));
+                        }
+                    }
+                }
+                if !any {
+                    return Err("No hay celdas que animar".into());
+                }
+                (min.0, min.1, max.0, max.1)
+            }
+        };
+        let cw = x1 - x0 + 1;
+        let ch = y1 - y0 + 1;
+        let variants = self.anim_selection_glyphs();
+        let layer = self.doc.active_layer().ok_or("Sin capa activa")?;
+        let mut art = vec![vec![Cell::default(); cw]; ch];
+        for (ly, row) in art.iter_mut().enumerate() {
+            for (lx, slot) in row.iter_mut().enumerate() {
+                let (x, y) = (x0 + lx, y0 + ly);
+                if x < w && y < h && self.selection.contains(x, y, w) {
+                    *slot = layer.at(x, y, w);
+                }
+            }
+        }
+
+        self.ensure_anim();
+        self.history
+            .record("Objeto desde selección", &self.doc, &self.selection);
+        let frame = self.anim_frame;
+        let name = format!(
+            "Objeto {}",
+            self.anim.as_ref().map_or(1, |a| a.objects.len() + 1)
+        );
+        let mut object = AnimObject::new(0, name, art);
+        object.glyph.variants = if variants.is_empty() {
+            vec!['/', '\\', '|', '-']
+        } else {
+            variants
+        };
+        object.glyph.mode = crate::anim::GlyphMode::Shuffle;
+        object.set_key(Key::new(frame, x0 as i32, y0 as i32));
+        let index = self.anim.as_mut().ok_or("Sin proyecto")?.add_object(object);
+        self.anim_sel_obj = Some(index);
+        self.apply_anim_frame(frame);
+        self.status = "Objeto creado desde la selección".into();
+        Ok(())
+    }
+
+    /// Convierte todo el documento actual (composición de capas) en un objeto.
+    pub fn anim_object_from_document(&mut self) -> Result<(), String> {
+        let w = self.doc.width;
+        let h = self.doc.height;
+        let mut art = vec![vec![Cell::default(); w]; h];
+        let mut any = false;
+        for (y, row) in art.iter_mut().enumerate() {
+            for (x, slot) in row.iter_mut().enumerate() {
+                if let Some(c) = self.doc.composite(x, y) {
+                    if c.a > 0 && c.ch != ' ' {
+                        *slot = c;
+                        any = true;
+                    }
+                }
+            }
+        }
+        if !any {
+            return Err("La imagen está vacía".into());
+        }
+        let variants = self.anim_selection_glyphs();
+        self.ensure_anim();
+        self.history
+            .record("Imagen como objeto", &self.doc, &self.selection);
+        let frame = self.anim_frame;
+        let mut object = AnimObject::new(0, "Imagen base", art);
+        object.glyph.variants = if variants.is_empty() {
+            vec!['/', '\\', '|', '-']
+        } else {
+            variants
+        };
+        object.set_key(Key::new(frame, 0, 0));
+        let index = self.anim.as_mut().ok_or("Sin proyecto")?.add_object(object);
+        self.anim_sel_obj = Some(index);
+        self.apply_anim_frame(frame);
+        self.status = "Imagen actual convertida en objeto".into();
+        Ok(())
+    }
+
+    pub fn anim_modify_key(&mut self, index: usize, f: impl FnOnce(&mut Key)) {
+        let frame = self.anim_frame;
+        let Some(anim) = self.anim.as_mut() else {
+            return;
+        };
+        let Some(object) = anim.objects.get_mut(index) else {
+            return;
+        };
+        let mut key = object.sample(frame);
+        key.frame = frame;
+        f(&mut key);
+        object.set_key(key);
+        self.apply_anim_frame(frame);
+    }
+
+    pub fn anim_set_object_pos(&mut self, index: usize, x: i32, y: i32) {
+        self.anim_modify_key(index, |key| {
+            key.x = x;
+            key.y = y;
+        });
+    }
+
+    pub fn anim_remove_key(&mut self, index: usize) -> bool {
+        let frame = self.anim_frame;
+        let removed = self
+            .anim
+            .as_mut()
+            .and_then(|a| a.objects.get_mut(index))
+            .map(|o| o.remove_key(frame))
+            .unwrap_or(false);
+        if removed {
+            self.apply_anim_frame(frame);
+        }
+        removed
+    }
+
+    pub fn anim_delete_object(&mut self, index: usize) {
+        let Some(anim) = self.anim.as_mut() else {
+            return;
+        };
+        if index >= anim.objects.len() {
+            return;
+        }
+        anim.objects.remove(index);
+        if self.anim_sel_obj == Some(index) {
+            self.anim_sel_obj = None;
+        } else if let Some(sel) = self.anim_sel_obj {
+            if sel > index {
+                self.anim_sel_obj = Some(sel - 1);
+            }
+        }
+        let frame = self.anim_frame;
+        self.apply_anim_frame(frame);
+        self.status = "Objeto eliminado".into();
+    }
+
+    pub fn anim_duplicate_object(&mut self, index: usize) {
+        let Some(anim) = self.anim.as_mut() else {
+            return;
+        };
+        let Some(src) = anim.objects.get(index).cloned() else {
+            return;
+        };
+        let mut copy = src;
+        copy.name = format!("{} copia", copy.name);
+        copy.keys = copy
+            .keys
+            .iter()
+            .map(|key| Key {
+                x: key.x + 2,
+                y: key.y + 2,
+                ..*key
+            })
+            .collect();
+        if copy.keys.is_empty() {
+            copy.drift = (copy.drift.0, copy.drift.1);
+        }
+        let at = anim.add_object(copy);
+        self.anim_sel_obj = Some(at);
+        let frame = self.anim_frame;
+        self.apply_anim_frame(frame);
+        self.status = "Objeto duplicado".into();
+    }
+
+    /// Mueve el objeto en la pila (positivo = más arriba).
+    pub fn anim_reorder_object(&mut self, index: usize, delta: i32) {
+        let Some(anim) = self.anim.as_mut() else {
+            return;
+        };
+        let target = index as i32 + delta;
+        if target < 0 || target as usize >= anim.objects.len() {
+            return;
+        }
+        anim.objects.swap(index, target as usize);
+        self.anim_sel_obj = Some(target as usize);
+        let frame = self.anim_frame;
+        self.apply_anim_frame(frame);
+    }
+
+    /// Desplaza la selección (o la capa entera) `dx,dy` celdas.
+    ///
+    /// `snapshot` es siempre el estado previo al arrastre, así que la operación
+    /// es idempotente: repetirla en cada evento de puntero no acumula copias.
+    pub fn shift_cells(
+        &mut self,
+        dx: i32,
+        dy: i32,
+        snapshot: &[Cell],
+        mask: Option<&[u8]>,
+        duplicate: bool,
+    ) {
+        let w = self.doc.width;
+        let h = self.doc.height;
+        if snapshot.len() != w * h {
+            return;
+        }
+        let Some(layer) = self.doc.active_layer_mut() else {
+            return;
+        };
+        if layer.locked {
+            return;
+        }
+        let mut next = vec![Cell::default(); w * h];
+        if duplicate {
+            next.copy_from_slice(snapshot);
+        } else if let Some(mask) = mask {
+            for (i, slot) in next.iter_mut().enumerate() {
+                if mask[i] == 0 {
+                    *slot = snapshot[i];
+                }
+            }
+        }
+        for y in 0..h {
+            for x in 0..w {
+                if let Some(mask) = mask {
+                    if mask[y * w + x] == 0 {
+                        continue;
+                    }
+                }
+                let tx = x as i32 + dx;
+                let ty = y as i32 + dy;
+                if tx >= 0 && ty >= 0 && (tx as usize) < w && (ty as usize) < h {
+                    next[ty as usize * w + tx as usize] = snapshot[y * w + x];
+                }
+            }
+        }
+        layer.cells = next;
+    }
+
+    /// Desplaza con flechas la selección activa, la capa o el objeto animado.
+    pub fn nudge(&mut self, dx: i32, dy: i32) {
+        if self.anim.is_some() {
+            if let Some(index) = self.anim_sel_obj {
+                let frame = self.anim_frame;
+                let mut moved = false;
+                if let Some(object) = self.anim.as_mut().and_then(|a| a.objects.get_mut(index)) {
+                    let mut key = object.sample(frame);
+                    key.frame = frame;
+                    key.x += dx;
+                    key.y += dy;
+                    object.set_key(key);
+                    moved = true;
+                }
+                if moved {
+                    self.apply_anim_frame(frame);
+                    self.status = format!("Objeto movido {dx},{dy}");
+                    return;
+                }
+            }
+        }
+        let snapshot = self
+            .doc
+            .active_layer()
+            .map(|l| l.cells.clone())
+            .unwrap_or_default();
+        let mask = if self.selection.active {
+            Some(self.selection.mask.clone())
+        } else {
+            None
+        };
+        self.record("Mover");
+        self.shift_cells(dx, dy, &snapshot, mask.as_deref(), false);
+        self.status = format!("Movido {dx},{dy}");
+    }
+
     pub fn delete_selection(&mut self) {
         if !self.selection.active {
             self.status = "No hay selección".into();
@@ -710,20 +1224,7 @@ impl Editor {
     }
 
     pub fn shift_layer(&mut self, dx: i32, dy: i32, snapshot: &[Cell]) {
-        let w = self.doc.width;
-        let h = self.doc.height;
-        if let Some(layer) = self.doc.active_layer_mut() {
-            layer.cells = vec![Cell::default(); w * h];
-            for y in 0..h {
-                for x in 0..w {
-                    let sx = x as i32 - dx;
-                    let sy = y as i32 - dy;
-                    if sx >= 0 && sy >= 0 && (sx as usize) < w && (sy as usize) < h {
-                        layer.cells[y * w + x] = snapshot[sy as usize * w + sx as usize];
-                    }
-                }
-            }
-        }
+        self.shift_cells(dx, dy, snapshot, None, false);
     }
 }
 

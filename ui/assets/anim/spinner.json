@@ -1,0 +1,13 @@
+{
+  "id": "spinner",
+  "name": "Giro radial",
+  "art": [
+    "  \\ | /  ",
+    " --   -- ",
+    "  / | \\  "
+  ],
+  "color": "#7cf6ff",
+  "mode": "Spin",
+  "variants": ["/", "\\", "|", "-"],
+  "speed": 1.0
+}

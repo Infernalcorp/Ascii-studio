@@ -1,0 +1,14 @@
+{
+  "id": "sparks",
+  "name": "Chispas",
+  "art": [
+    "  .  +   .  ",
+    " . *  .   * ",
+    "  +   .  .  ",
+    " .  .  +    "
+  ],
+  "color": "#ffd166",
+  "mode": "Flicker",
+  "variants": [".", "+", "*", "'", "`"],
+  "speed": 1.0
+}

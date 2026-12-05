@@ -1,8 +1,8 @@
 [package]
 name = "ascii-studio-ui"
-version = "3.1.0"
+version = "3.2.0"
 edition = "2021"
-description = "ASCII Studio 3.1 — editor profesional de arte ASCII para imagen y vídeo"
+description = "ASCII Studio 3.2 — editor de arte ASCII para imagen, vídeo y animación"
 
 [dependencies]
 leptos = { version = "0.6", features = ["csr"] }
@@ -20,6 +20,7 @@ gloo-timers = { version = "0.3", features = ["futures"] }
 version = "0.3"
 features = [
   "Blob",
+  "BlobEvent",
   "BlobPropertyBag",
   "CanvasRenderingContext2d",
   "Clipboard",
@@ -48,6 +49,9 @@ features = [
   "ImageData",
   "KeyboardEvent",
   "Location",
+  "MediaRecorder",
+  "MediaRecorderOptions",
+  "MediaStream",
   "MouseEvent",
   "Navigator",
   "Node",
