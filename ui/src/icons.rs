@@ -28,6 +28,7 @@ pub fn svg(name: &str) -> String {
         "terminal" => "M4 4h16v16H4zM8 9l3 3-3 3M13 15h4",
         "save" => "M5 3h11l3 3v15H5zM8 3v6h7V3M8 14h8v7H8z",
         "grip" => "M9 5h.01M9 12h.01M9 19h.01M15 5h.01M15 12h.01M15 19h.01",
+        "scissors" => "M6 3l12 12M18 3L6 15M7 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM17 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z",
         "dock" => "M3 4h18v16H3zM9 4v16",
         "float" => "M4 4h10v10H4zM10 10h10v10H10z",
         "expand" => "M6 6l6 6-6 6M13 6l6 6-6 6",

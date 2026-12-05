@@ -5,6 +5,7 @@ pub mod modals;
 pub mod options;
 pub mod panels;
 pub mod status;
+pub mod timeline;
 pub mod toolbox;
 pub mod workspace;
 

@@ -1,0 +1,150 @@
+//! Línea de tiempo de vídeo: clips que referencian fotogramas de un vídeo
+//! importado. Permite mover clips, recortar sus extremos y dividirlos con `S`,
+//! como en un editor tipo CapCut.
+
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct TimelineClip {
+    pub id: u64,
+    pub name: String,
+    /// Fotograma de la composición donde empieza el clip.
+    pub start: usize,
+    /// Primer fotograma del vídeo fuente que usa el clip.
+    pub source_in: usize,
+    /// Longitud del clip en fotogramas de la composición.
+    pub length: usize,
+    /// Fotogramas disponibles en el vídeo fuente.
+    pub source_len: usize,
+}
+
+impl TimelineClip {
+    pub fn end(&self) -> usize {
+        self.start + self.length
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Timeline {
+    pub clips: Vec<TimelineClip>,
+    pub next_id: u64,
+    pub snap: bool,
+}
+
+impl Timeline {
+    pub fn new(name: &str, source_len: usize) -> Self {
+        let source_len = source_len.max(1);
+        Self {
+            clips: vec![TimelineClip {
+                id: 1,
+                name: name.to_string(),
+                start: 0,
+                source_in: 0,
+                length: source_len,
+                source_len,
+            }],
+            next_id: 2,
+            snap: true,
+        }
+    }
+
+    /// Longitud total de la composición (incluye huecos).
+    pub fn len(&self) -> usize {
+        self.clips.iter().map(TimelineClip::end).max().unwrap_or(0)
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.clips.is_empty()
+    }
+
+    /// Fotograma del vídeo fuente que corresponde a una posición del timeline.
+    pub fn source_frame(&self, position: usize) -> Option<usize> {
+        for clip in &self.clips {
+            if position >= clip.start && position < clip.end() {
+                let offset = position - clip.start;
+                return Some((clip.source_in + offset).min(clip.source_len - 1));
+            }
+        }
+        None
+    }
+
+    pub fn clip_index_at(&self, position: usize) -> Option<usize> {
+        self.clips
+            .iter()
+            .position(|clip| position >= clip.start && position < clip.end())
+    }
+
+    /// Divide el clip que contiene `position` (sin incluir sus bordes).
+    pub fn split_at(&mut self, position: usize) -> Option<usize> {
+        let index = self
+            .clips
+            .iter()
+            .position(|clip| position > clip.start && position < clip.end())?;
+        let left_len = position - self.clips[index].start;
+        let mut right = self.clips[index].clone();
+        right.id = self.next_id;
+        self.next_id += 1;
+        right.name = format!("{} (corte)", right.name);
+        right.start = position;
+        right.source_in += left_len;
+        right.length -= left_len;
+        self.clips[index].length = left_len;
+        let at = index + 1;
+        self.clips.insert(at, right);
+        Some(at)
+    }
+
+    pub fn remove(&mut self, index: usize) -> bool {
+        if index < self.clips.len() {
+            self.clips.remove(index);
+            true
+        } else {
+            false
+        }
+    }
+
+    /// Mueve el clip `index` `delta` fotogramas (sin salir de 0).
+    pub fn move_clip(&mut self, index: usize, delta: i32) {
+        if let Some(clip) = self.clips.get_mut(index) {
+            let start = (clip.start as i32 + delta).max(0) as usize;
+            clip.start = start;
+        }
+    }
+
+    /// Recorta el borde izquierdo `delta` fotogramas.
+    pub fn trim_start(&mut self, index: usize, delta: i32) {
+        if let Some(clip) = self.clips.get_mut(index) {
+            let max_delta = clip.length.saturating_sub(1) as i32;
+            let min_delta = -(clip.source_in as i32);
+            let delta = delta.clamp(min_delta, max_delta);
+            if delta >= 0 {
+                let d = delta as usize;
+                clip.start += d;
+                clip.source_in += d;
+                clip.length -= d;
+            } else {
+                let d = (-delta) as usize;
+                clip.start = clip.start.saturating_sub(d);
+                clip.source_in -= d;
+                clip.length += d;
+            }
+        }
+    }
+
+    /// Recorta/estira el borde derecho `delta` fotogramas.
+    pub fn trim_end(&mut self, index: usize, delta: i32) {
+        if let Some(clip) = self.clips.get_mut(index) {
+            let max_len = clip.source_len.saturating_sub(clip.source_in).max(1);
+            let next = (clip.length as i32 + delta).clamp(1, max_len as i32) as usize;
+            clip.length = next;
+        }
+    }
+
+    pub fn total_source_frames(&self) -> usize {
+        self.clips
+            .iter()
+            .map(|clip| clip.source_len)
+            .max()
+            .unwrap_or(0)
+    }
+}

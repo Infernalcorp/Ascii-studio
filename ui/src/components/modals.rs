@@ -486,7 +486,7 @@ fn AboutModal() -> impl IntoView {
 #[component]
 fn ShortcutsModal() -> impl IntoView {
     let ctx = use_context::<Ctx>().expect("ctx");
-    let rows: [(&str, &str); 30] = [
+    let rows: [(&str, &str); 32] = [
         ("V / B / E", "Mover · lápiz · borrador"),
         ("G / R", "Relleno · degradado"),
         ("T / U", "Texto · formas"),
@@ -499,6 +499,8 @@ fn ShortcutsModal() -> impl IntoView {
         ("←/→ · Shift + ←/→", "Fotograma ±1 · ±10"),
         ("J / K / L", "Fotograma atrás · pausa · reproducir"),
         ("Home / End", "Primer · último fotograma"),
+        ("S (timeline)", "Dividir el clip en el cursor"),
+        ("Supr (timeline)", "Borrar el clip seleccionado"),
         ("D", "Colores por defecto"),
         ("Espacio + arrastrar", "Mover la vista"),
         ("Rueda", "Zoom centrado en el cursor"),

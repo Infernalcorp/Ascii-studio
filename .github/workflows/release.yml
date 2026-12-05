@@ -14,7 +14,7 @@ on:
       version:
         description: "Versión X.Y.Z"
         required: true
-        default: "3.4.3"
+        default: "3.5.0"
 
 permissions:
   contents: write
@@ -97,6 +97,13 @@ jobs:
             calibrado, capas, selección por objeto, animación por objetos con
             glifos que rotan y se mezclan, assets integrados y exportación a PNG,
             TXT, SVG, HTML, ANSI, GIF y WebM.
+
+            ### Novedades de la 3.5 «Video Lab · timeline»
+
+            - **Timeline estilo CapCut**: clips, playhead, mover, recortar extremos,
+              dividir con `S`, borrar con `Supr`, snap y zoom.
+            - Reproducción y exportación GIF respetan cortes/trims; huecos en blanco.
+            - Base del editor de vídeo: sigue el motor de capas y efectos.
 
             ### Novedades de la 3.4.3
 

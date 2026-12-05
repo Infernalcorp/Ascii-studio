@@ -16,6 +16,7 @@ use crate::engine::{
 use crate::model::{Blend, Cell, Doc, History, Rgb, Selection, BLACK, WHITE};
 use crate::tools::{Tool, ToolOptions};
 use crate::video::VideoClip;
+use crate::video_edit::Timeline;
 
 pub const BASE_CW: f32 = 8.0;
 pub const BASE_CH: f32 = 12.0;
@@ -163,6 +164,25 @@ pub struct TimelineDrag {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TimelineUiDragKind {
+    Move,
+    TrimStart,
+    TrimEnd,
+    Playhead,
+}
+
+pub struct TimelineUiDrag {
+    pub kind: TimelineUiDragKind,
+    pub clip: Option<usize>,
+    pub start_x: f32,
+    pub left: f32,
+    pub zoom: f32,
+    pub orig_start: usize,
+    pub orig_in: usize,
+    pub orig_len: usize,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PickerDrag {
     Sv,
     Hue,
@@ -219,6 +239,10 @@ pub struct Editor {
     pub video_fps: f64,
     pub video_fast: bool,
     pub video_play_token: u64,
+    pub timeline: Option<Timeline>,
+    pub timeline_sel: Option<usize>,
+    pub timeline_zoom: f32,
+    pub timeline_ui_drag: Option<TimelineUiDrag>,
     pub anim: Option<AnimDoc>,
     pub anim_frame: usize,
     pub anim_playing: bool,
@@ -273,6 +297,10 @@ impl Editor {
             video_fps: 10.0,
             video_fast: true,
             video_play_token: 0,
+            timeline: None,
+            timeline_sel: None,
+            timeline_zoom: 8.0,
+            timeline_ui_drag: None,
             anim: None,
             anim_frame: 0,
             anim_playing: false,
@@ -678,7 +706,10 @@ impl Editor {
     }
 
     pub fn video_len(&self) -> usize {
-        self.video.as_ref().map(|v| v.frames.len()).unwrap_or(0)
+        self.timeline
+            .as_ref()
+            .map(Timeline::len)
+            .unwrap_or_else(|| self.video.as_ref().map(|v| v.frames.len()).unwrap_or(0))
     }
 
     /// Sustituye el documento por el vídeo importado y muestra su primer frame.
@@ -686,10 +717,15 @@ impl Editor {
         let name = clip.name.clone();
         let cols = clip.cols.max(4);
         let rows = clip.rows.max(4);
+        let source_frames = clip.frames.len();
         self.video = Some(clip);
         self.video_frame = 0;
         self.video_playing = false;
         self.video_play_token = self.video_play_token.wrapping_add(1);
+        self.timeline = Some(Timeline::new(&name, source_frames));
+        self.timeline_sel = Some(0);
+        self.timeline_zoom = 8.0;
+        self.timeline_ui_drag = None;
         self.doc = Doc::new(cols, rows);
         self.doc.name = name;
         self.doc.bg = self.import.bg;
@@ -709,8 +745,21 @@ impl Editor {
         );
     }
 
-    /// Copia el fotograma indicado al documento activo. Así la reproducción,
-    /// el zoom y todos los exportadores existentes funcionan sin cambios.
+    /// Celdas que produce el timeline en una posición (huecos = vacío).
+    pub fn video_cells_at(&self, position: usize) -> Option<(Vec<Cell>, usize, usize)> {
+        let clip = self.video.as_ref()?;
+        let (cols, rows) = (clip.cols, clip.rows);
+        let source = self
+            .timeline
+            .as_ref()
+            .and_then(|timeline| timeline.source_frame(position));
+        match source.and_then(|index| clip.frames.get(index)) {
+            Some(cells) => Some((cells.clone(), cols, rows)),
+            None => Some((vec![Cell::default(); cols * rows], cols, rows)),
+        }
+    }
+
+    /// Copia la composición del timeline en `index` al documento activo.
     pub fn apply_video_frame(&mut self, index: usize) {
         let Some(clip) = self.video.as_ref() else {
             return;
@@ -718,12 +767,20 @@ impl Editor {
         if clip.frames.is_empty() {
             return;
         }
-        let index = index.min(clip.frames.len() - 1);
-        if self.doc.width != clip.cols || self.doc.height != clip.rows {
-            self.doc.resize(clip.cols, clip.rows);
-            self.selection.reset(clip.cols, clip.rows);
+        let (cols, rows) = (clip.cols, clip.rows);
+        let len = self.video_len();
+        let index = index.min(len.saturating_sub(1));
+        if self.doc.width != cols || self.doc.height != rows {
+            self.doc.resize(cols, rows);
+            self.selection.reset(cols, rows);
         }
-        let cells = clip.frames[index].clone();
+        let cells = self
+            .timeline
+            .as_ref()
+            .and_then(|timeline| timeline.source_frame(index))
+            .and_then(|source| clip.frames.get(source))
+            .cloned()
+            .unwrap_or_else(|| vec![Cell::default(); cols * rows]);
         if self.doc.layers.is_empty() {
             self.doc.add_layer("Vídeo");
         }
@@ -731,6 +788,154 @@ impl Editor {
             layer.cells = cells;
         }
         self.video_frame = index;
+    }
+
+    // ---- Timeline de vídeo -------------------------------------------
+
+    pub fn timeline_select(&mut self, index: usize) {
+        self.timeline_sel = Some(index);
+        if let Some(clip) = self
+            .timeline
+            .as_ref()
+            .and_then(|timeline| timeline.clips.get(index))
+        {
+            self.status = format!("Clip: {} · {} frames", clip.name, clip.length);
+        }
+    }
+
+    pub fn timeline_split(&mut self) -> bool {
+        let position = self.video_frame;
+        let Some(timeline) = self.timeline.as_mut() else {
+            return false;
+        };
+        match timeline.split_at(position) {
+            Some(index) => {
+                self.timeline_sel = Some(index);
+                self.status = format!("Clip dividido en el frame {position}");
+                true
+            }
+            None => {
+                self.status = "Coloca el cursor dentro de un clip para dividir".into();
+                false
+            }
+        }
+    }
+
+    pub fn timeline_delete(&mut self) -> bool {
+        let Some(index) = self.timeline_sel else {
+            self.status = "Selecciona un clip para borrarlo".into();
+            return false;
+        };
+        let Some(timeline) = self.timeline.as_mut() else {
+            return false;
+        };
+        if !timeline.remove(index) {
+            return false;
+        }
+        self.timeline_sel = None;
+        let len = timeline.len();
+        let frame = self.video_frame.min(len.saturating_sub(1));
+        if timeline.is_empty() {
+            self.video_frame = 0;
+            let total = self.doc.width * self.doc.height;
+            if let Some(layer) = self.doc.active_layer_mut() {
+                layer.cells = vec![Cell::default(); total];
+            }
+        } else {
+            self.apply_video_frame(frame);
+        }
+        self.status = "Clip eliminado".into();
+        true
+    }
+
+    pub fn timeline_seek(&mut self, position: usize) {
+        let len = self.video_len();
+        if len == 0 {
+            return;
+        }
+        self.pause_video();
+        self.apply_video_frame(position.min(len.saturating_sub(1)));
+    }
+
+    pub fn timeline_drag_to(&mut self, pointer_x: f32) {
+        let Some(drag) = self.timeline_ui_drag.as_ref() else {
+            return;
+        };
+        let (kind, clip_idx, start_x, left, zoom, orig_start, orig_in, orig_len) = (
+            drag.kind,
+            drag.clip,
+            drag.start_x,
+            drag.left,
+            drag.zoom.max(1.0),
+            drag.orig_start,
+            drag.orig_in,
+            drag.orig_len,
+        );
+        if kind == TimelineUiDragKind::Playhead {
+            let position = ((pointer_x - left) / zoom).round().max(0.0) as usize;
+            let len = self.video_len();
+            self.apply_video_frame(position.min(len.saturating_sub(1)));
+            return;
+        }
+        let Some(index) = clip_idx else {
+            return;
+        };
+        let delta = ((pointer_x - start_x) / zoom).round() as i32;
+        let Some(timeline) = self.timeline.as_mut() else {
+            return;
+        };
+        let snap = timeline.snap;
+        let mut points: Vec<i32> = Vec::new();
+        if snap {
+            points.push(0);
+            for (i, clip) in timeline.clips.iter().enumerate() {
+                if i != index {
+                    points.push(clip.start as i32);
+                    points.push(clip.end() as i32);
+                }
+            }
+        }
+        let snap_to = |value: i32| -> i32 {
+            if !snap {
+                return value;
+            }
+            points
+                .iter()
+                .copied()
+                .find(|point| (point - value).abs() <= 2)
+                .unwrap_or(value)
+        };
+        if let Some(clip) = timeline.clips.get_mut(index) {
+            match kind {
+                TimelineUiDragKind::Move => {
+                    let start = snap_to(orig_start as i32 + delta).max(0);
+                    clip.start = start as usize;
+                }
+                TimelineUiDragKind::TrimStart => {
+                    let snapped = snap_to(orig_start as i32 + delta);
+                    let shift = (snapped - orig_start as i32)
+                        .clamp(-(orig_in as i32), orig_len.saturating_sub(1) as i32);
+                    clip.start = (orig_start as i32 + shift).max(0) as usize;
+                    clip.source_in = (orig_in as i32 + shift).max(0) as usize;
+                    clip.length = (orig_len as i32 - shift).max(1) as usize;
+                }
+                TimelineUiDragKind::TrimEnd => {
+                    let max_len = clip.source_len.saturating_sub(orig_in).max(1) as i32;
+                    let end = snap_to(orig_start as i32 + orig_len as i32 + delta);
+                    let length = (end - orig_start as i32).clamp(1, max_len);
+                    clip.length = length as usize;
+                }
+                TimelineUiDragKind::Playhead => {}
+            }
+        }
+        let position = self.video_frame.min(self.video_len().saturating_sub(1));
+        self.apply_video_frame(position);
+    }
+
+    pub fn timeline_end_drag(&mut self) {
+        if self.timeline_ui_drag.take().is_some() {
+            self.status = "Timeline actualizado".into();
+        }
     }
 
     pub fn pause_video(&mut self) {

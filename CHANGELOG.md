@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.5.0 — «Video Lab · timeline»
+
+### Añadido
+
+- **Timeline de vídeo estilo CapCut**: pista de clips con regla, playhead,
+  selección, **mover clips**, **recortar por ambos extremos**, **dividir (S)**,
+  **borrar (Supr)**, **snap** a bordes y **zoom** de la línea de tiempo.
+- La reproducción, el contador y la exportación **GIF** respetan los cortes y
+  trims del timeline; los huecos se muestran como fotogramas vacíos.
+- Atajos de timeline: `S` dividir, `Supr` borrar clip.
+
 ## 3.4.3
 
 ### Corregido

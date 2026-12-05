@@ -853,7 +853,8 @@ pub fn export_png(
 /// para que el GIF no supere ~560 px de ancho.
 pub fn export_gif(ed: &Editor) -> Result<String, String> {
     let clip = ed.video.as_ref().ok_or("No hay vídeo cargado")?;
-    if clip.frames.is_empty() {
+    let frames_len = ed.video_len();
+    if frames_len == 0 {
         return Err("El vídeo no tiene fotogramas".into());
     }
     let base_w = clip.cols * engine::GW;
@@ -869,11 +870,14 @@ pub fn export_gif(ed: &Editor) -> Result<String, String> {
         encoder
             .set_repeat(gif::Repeat::Infinite)
             .map_err(|e| format!("GIF: {e}"))?;
-        for cells in &clip.frames {
-            let mut doc = Doc::new(clip.cols, clip.rows);
+        for index in 0..frames_len {
+            let Some((cells, cols, rows)) = ed.video_cells_at(index) else {
+                continue;
+            };
+            let mut doc = Doc::new(cols, rows);
             doc.bg = ed.import.bg;
             if let Some(layer) = doc.active_layer_mut() {
-                layer.cells = cells.clone();
+                layer.cells = cells;
             }
             let canvas = crate::render::render_doc_canvas(&doc, scale, false)
                 .ok_or("No se pudo dibujar un fotograma")?;

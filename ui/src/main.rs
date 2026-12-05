@@ -20,6 +20,7 @@ mod model;
 mod render;
 mod tools;
 mod video;
+mod video_edit;
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -117,6 +118,21 @@ fn install_picker_drag(ctx: Ctx) {
                 picker.drag = None;
             }
         });
+    });
+}
+
+fn install_timeline_ui_drag(ctx: Ctx) {
+    let ctx_move = ctx.clone();
+    window_event_listener(ev::pointermove, move |ev| {
+        if ctx_move.read(|ed| ed.timeline_ui_drag.is_some()) {
+            ctx_move.with(|ed| ed.timeline_drag_to(ev.client_x() as f32));
+        }
+    });
+    let ctx_up = ctx.clone();
+    window_event_listener(ev::pointerup, move |_| {
+        if ctx_up.read(|ed| ed.timeline_ui_drag.is_some()) {
+            ctx_up.with(|ed| ed.timeline_end_drag());
+        }
     });
 }
 
@@ -299,6 +315,7 @@ fn install_keyboard(ctx: Ctx) {
         }
 
         let media = ctx_key.read(|ed| ed.anim.is_some() || ed.video.is_some());
+        let timeline_active = ctx_key.read(|ed| ed.timeline.is_some());
         match key.as_str() {
             "Escape" => {
                 let (picker, menu, modal, welcome) = ctx_key
@@ -317,7 +334,19 @@ fn install_keyboard(ctx: Ctx) {
             }
             "Delete" | "Backspace" => {
                 ev.prevent_default();
-                actions::exec(&ctx_key, actions::Command::Delete);
+                if timeline_active {
+                    ctx_key.with(|ed| {
+                        ed.timeline_delete();
+                    });
+                } else {
+                    actions::exec(&ctx_key, actions::Command::Delete);
+                }
+            }
+            "s" | "S" if timeline_active => {
+                ev.prevent_default();
+                ctx_key.with(|ed| {
+                    ed.timeline_split();
+                });
             }
             "ArrowUp" | "ArrowDown" | "ArrowLeft" | "ArrowRight" => {
                 ev.prevent_default();
@@ -431,6 +460,7 @@ fn App() -> impl IntoView {
     install_keyboard(ctx.clone());
     install_toolbox_drag(ctx.clone());
     install_timeline_drag(ctx.clone());
+    install_timeline_ui_drag(ctx.clone());
     install_picker_drag(ctx.clone());
 
     // Recalibra los glifos cuando la fuente web ya está disponible.

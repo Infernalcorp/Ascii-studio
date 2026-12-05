@@ -6,6 +6,7 @@ use web_sys::{File, MouseEvent, ResizeObserver};
 
 use crate::actions::{self, Command};
 use crate::components::icon;
+use crate::components::timeline::TimelineBar;
 use crate::editor::{Ctx, Modal, PanelTab};
 use crate::engine::ConvertMode;
 use crate::io;
@@ -296,6 +297,7 @@ pub fn Workspace() -> impl IntoView {
     };
 
     let ctx_hud = ctx.clone();
+    let ctx_tl = ctx.clone();
     view! {
         <section class="workspace">
             <div class="tabbar">
@@ -351,6 +353,14 @@ pub fn Workspace() -> impl IntoView {
                     }}</span>
                 </div>
             </div>
+            {move || {
+                let _ = ver.get();
+                if ctx_tl.read(|ed| ed.timeline.is_some()) {
+                    view! { <TimelineBar/> }.into_view()
+                } else {
+                    ().into_view()
+                }
+            }}
         </section>
     }
 }
