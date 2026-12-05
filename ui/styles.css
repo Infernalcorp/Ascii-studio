@@ -2434,3 +2434,12 @@ button:focus-visible {
   background: var(--accent-dim);
   color: #fff;
 }
+
+.section-note {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.panel-content {
+  overflow-x: hidden;
+}

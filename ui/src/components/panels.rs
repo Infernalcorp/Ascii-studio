@@ -537,14 +537,21 @@ fn VideoPanel() -> impl IntoView {
     let info = move || {
         let _ = ver.get();
         ctx_info.read(|ed| match &ed.video {
-            Some(v) => format!(
-                "{} · {}×{} celdas · {} fotogramas · {:.0} fps",
-                v.name,
-                v.cols,
-                v.rows,
-                v.frames.len(),
-                v.fps
-            ),
+            Some(v) => {
+                let name: String = if v.name.chars().count() > 30 {
+                    format!("{}…", v.name.chars().take(29).collect::<String>())
+                } else {
+                    v.name.clone()
+                };
+                format!(
+                    "{} · {}×{} celdas · {} fotogramas · {:.0} fps",
+                    name,
+                    v.cols,
+                    v.rows,
+                    v.frames.len(),
+                    v.fps
+                )
+            }
             None => {
                 "Sin vídeo. Abre un MP4 o WebM local: se decodifica dentro de la app, sin ffmpeg."
                     .to_string()
