@@ -1,8 +1,8 @@
 [package]
 name = "ascii-studio-ui"
-version = "3.4.0"
+version = "3.4.1"
 edition = "2021"
-description = "ASCII Studio 3.4 — editor de arte ASCII para imagen, vídeo y animación"
+description = "ASCII Studio 3.4.1 — editor de arte ASCII para imagen, vídeo y animación"
 
 [dependencies]
 leptos = { version = "0.6", features = ["csr"] }

@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.4.1
+
+### Corregido
+
+- **La pantalla de bienvenida bloqueaba el área de trabajo**: capturaba todos
+  los clics del lienzo, así que dibujar o interactuar parecía no funcionar.
+  Ahora se cierra al hacer clic fuera, con una **X** visible y con `Esc`.
+- Título de la ventana actualizado (decía «ASCII Studio 3.1»).
+
 ## 3.4.0
 
 ### Añadido

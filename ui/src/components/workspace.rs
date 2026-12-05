@@ -210,10 +210,21 @@ pub fn Workspace() -> impl IntoView {
         let ctx_new = ctx_welcome.clone();
         let ctx_video = ctx_welcome.clone();
         let ctx_keys = ctx_welcome.clone();
+        let ctx_bg = ctx_welcome.clone();
+        let ctx_close_x = ctx_welcome.clone();
         let ctx_close = ctx_welcome.clone();
         view! {
-            <div class="welcome">
-                <div class="welcome-card">
+            <div class="welcome" on:click=move |_| {                ctx_bg.with(|ed| ed.show_welcome = false);
+            }>
+                <div class="welcome-card" on:click=move |ev| ev.stop_propagation()>
+                    <button
+                        class="welcome-close"
+                        title="Cerrar la bienvenida y editar"
+                        aria-label="Cerrar la bienvenida"
+                        on:click=move |_| ctx_close_x.with(|ed| ed.show_welcome = false)
+                    >
+                        {icon("close")}
+                    </button>
                     <div class="welcome-kicker">"INFERNAL STUDIO · MÓDULO 03"</div>
                     <h1 class="welcome-title">"ASCII"<span>"STUDIO"</span></h1>
                     <p class="welcome-lead">

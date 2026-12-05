@@ -33,6 +33,8 @@ fn main() {
         .invoke_handler(tauri::generate_handler![save_export, app_version])
         .setup(|app| {
             if let Some(window) = app.get_webview_window("main") {
+                let _ = window.show();
+                let _ = window.unminimize();
                 let _ = window.set_focus();
             }
             Ok(())
