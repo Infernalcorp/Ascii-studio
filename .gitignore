@@ -6,3 +6,10 @@ __pycache__/
 *.pyc
 dist/ASCII Video Studio/
 dist/*.zip
+
+# Tauri / Rust
+/target/
+src-tauri/target/
+src-tauri/gen/
+ui/dist/
+ui/target/
