@@ -15,6 +15,8 @@ pub fn Toolbox() -> impl IntoView {
     let ctx = use_context::<Ctx>().expect("ctx");
     let ver = ctx.ver;
     let drag_index = create_rw_signal::<Option<usize>>(None);
+    let ctx_drag_enabled = ctx.clone();
+    let ctx_drag_start = ctx.clone();
 
     let ctx_class = ctx.clone();
     let ctx_expanded = ctx.clone();
@@ -52,6 +54,8 @@ pub fn Toolbox() -> impl IntoView {
                 let ctx_click = ctx_buttons.clone();
                 let ctx_state = ctx_buttons.clone();
                 let ctx_drop = ctx_buttons.clone();
+                let ctx_draggable = ctx_drag_enabled.clone();
+                let ctx_drag_guard = ctx_drag_start.clone();
                 view! {
                     <button
                         class="tool-btn"
@@ -59,10 +63,16 @@ pub fn Toolbox() -> impl IntoView {
                             let _ = ver.get();
                             ctx_state.read(|ed| ed.tool == tool)
                         }
-                        draggable="true"
+                        draggable=move || {
+                            let _ = ver.get();
+                            ctx_draggable.read(|ed| ed.toolbox.reorder).to_string()
+                        }
                         title=format!("{} ({})", tool.label(), tool.shortcut())
                         on:dragstart=move |ev| {
-                            ev.prevent_default();
+                            if !ctx_drag_guard.read(|ed| ed.toolbox.reorder) {
+                                ev.prevent_default();
+                                return;
+                            }
                             drag_index.set(Some(index));
                         }
                         on:dragover=move |ev| ev.prevent_default()
@@ -96,6 +106,10 @@ pub fn Toolbox() -> impl IntoView {
     let ctx_expand_title = ctx.clone();
     let ctx_dock_icon = ctx.clone();
     let ctx_expand_icon = ctx.clone();
+    let ctx_reorder = ctx.clone();
+    let ctx_reorder_on = ctx.clone();
+    let ctx_reorder_icon = ctx.clone();
+    let ctx_reorder_icon2 = ctx.clone();
 
     let ctx_colors = ctx.clone();
     let colors = move || {
@@ -215,6 +229,42 @@ pub fn Toolbox() -> impl IntoView {
                         if ctx_expand_icon.read(|ed| ed.toolbox.expanded) { icon("collapse") } else { icon("expand") }
                     }}
                 </button>
+                {move || {
+                    let _ = ver.get();
+                    if !ctx_reorder_icon.read(|ed| ed.toolbox.expanded) {
+                        return ().into_view();
+                    }
+                    let ctx_click = ctx_reorder.clone();
+                    let ctx_on = ctx_reorder_on.clone();
+                    let ctx_icon = ctx_reorder_icon2.clone();
+                    view! {
+                        <button
+                            class="toolbox-toggle"
+                            class:on=move || {
+                                let _ = ver.get();
+                                ctx_on.read(|ed| ed.toolbox.reorder)
+                            }
+                            title="Modo reordenar: arrastra las herramientas para cambiar el orden"
+                            on:click=move |_| {
+                                ctx_click.with(|ed| {
+                                    ed.toolbox.reorder = !ed.toolbox.reorder;
+                                    ed.persist_toolbox();
+                                    ed.status = if ed.toolbox.reorder {
+                                        "Reordenar: arrastra las herramientas".into()
+                                    } else {
+                                        "Orden de herramientas fijado".into()
+                                    };
+                                });
+                            }
+                        >
+                            {move || {
+                                let _ = ver.get();
+                                if ctx_icon.read(|ed| ed.toolbox.reorder) { icon("check") } else { icon("move") }
+                            }}
+                        </button>
+                    }
+                    .into_view()
+                }}
             </div>
             <div class="toolbox-list">{buttons}</div>
             <div class="toolbox-fill"></div>

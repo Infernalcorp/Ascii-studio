@@ -14,7 +14,7 @@ on:
       version:
         description: "Versión X.Y.Z"
         required: true
-        default: "3.4.1"
+        default: "3.4.2"
 
 permissions:
   contents: write
@@ -97,6 +97,13 @@ jobs:
             calibrado, capas, selección por objeto, animación por objetos con
             glifos que rotan y se mezclan, assets integrados y exportación a PNG,
             TXT, SVG, HTML, ANSI, GIF y WebM.
+
+            ### Novedades de la 3.4.2
+
+            - **Vídeo robusto**: los WebM/streams sin duración declarada ya se
+              importan capturando durante la reproducción.
+            - `Esc` cierra el selector de color y los menús.
+            - Contador real de deshacer/rehacer y modo reordenar explícito.
 
             ### Novedades de la 3.4.1
 

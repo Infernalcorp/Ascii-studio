@@ -747,10 +747,25 @@ fn anim_number(
     max: i32,
     set: impl Fn(&mut crate::editor::Editor, i32) + 'static,
 ) -> View {
-    let ctx2 = ctx.clone();
+    let set = std::rc::Rc::new(set);
+    let ctx_input = ctx.clone();
+    let set_input = set.clone();
+    let ctx_minus = ctx.clone();
+    let set_minus = set.clone();
+    let ctx_plus = ctx.clone();
+    let set_plus = set;
+    let current = value;
     view! {
         <label class="ctl ctl-num" title=label>
             <span class="ctl-label">{label}</span>
+            <button
+                class="num-step"
+                title="Restar"
+                on:click=move |_| {
+                    let next = (current - 1).clamp(min, max);
+                    ctx_minus.with(|ed| set_minus(ed, next));
+                }
+            >"−"</button>
             <input
                 type="number"
                 min=min.to_string()
@@ -759,10 +774,18 @@ fn anim_number(
                 on:change=move |ev| {
                     if let Ok(v) = event_target_value(&ev).parse::<i32>() {
                         let v = v.clamp(min, max);
-                        ctx2.with(|ed| set(ed, v));
+                        ctx_input.with(|ed| set_input(ed, v));
                     }
                 }
             />
+            <button
+                class="num-step"
+                title="Sumar"
+                on:click=move |_| {
+                    let next = (current + 1).clamp(min, max);
+                    ctx_plus.with(|ed| set_plus(ed, next));
+                }
+            >"+"</button>
         </label>
     }
     .into_view()
@@ -1257,7 +1280,13 @@ fn AnimTimeline() -> impl IntoView {
     let body = move || {
         let _ = ver.get();
         let Some(index) = ctx_data.read(|ed| ed.anim_sel_obj) else {
-            return ().into_view();
+            return view! {
+                <div class="section-head"><span>"Timeline"</span></div>
+                <div class="empty-note">
+                    "Selecciona un objeto de la lista para ver y arrastrar sus keyframes."
+                </div>
+            }
+            .into_view();
         };
         let data = ctx_data.read(|ed| {
             ed.anim

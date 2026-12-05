@@ -243,7 +243,7 @@ pub fn load_video(
     let url_meta = url.clone();
     let done_meta = done.clone();
     let progress_meta = progress.clone();
-    let on_meta = Closure::once(move || {
+    let on_meta = Closure::<dyn FnMut()>::new(move || {
         if done_meta.borrow().is_none() {
             return;
         }
@@ -251,9 +251,21 @@ pub fn load_video(
         let url = url_meta.clone();
         let done = done_meta.clone();
         let progress = progress_meta.clone();
+        let name = name.clone();
+        let settings = settings.clone();
         wasm_bindgen_futures::spawn_local(async move {
-            let result =
-                capture_video_frames(&video, &name, &settings, aspect, fps, progress).await;
+            let duration = resolve_video_duration(&video).await;
+            let result = match duration {
+                Some(duration) => {
+                    capture_video_frames(&video, &name, &settings, aspect, fps, duration, progress)
+                        .await
+                }
+                None => {
+                    // Sin metadatos de duración (WebM de MediaRecorder, streams):
+                    // capturamos reproduciendo en tiempo real.
+                    capture_video_playback(&video, &name, &settings, aspect, fps, progress).await
+                }
+            };
             cleanup_video(&video, &url);
             if let Some(cb) = done.borrow_mut().take() {
                 cb(result);
@@ -266,7 +278,7 @@ pub fn load_video(
     let video_err = video.clone();
     let url_err = url.clone();
     let done_err = done;
-    let on_err = Closure::once(move || {
+    let on_err = Closure::<dyn FnMut()>::new(move || {
         if done_err.borrow().is_none() {
             return;
         }
@@ -281,7 +293,72 @@ pub fn load_video(
     on_err.forget();
 }
 
+/// Devuelve la duración del vídeo forzando el escaneo de metadatos cuando el
+/// contenedor no la declara (habitual en WebM grabados en streaming).
+async fn resolve_video_duration(video: &HtmlVideoElement) -> Option<f64> {
+    let duration = video.duration();
+    if duration.is_finite() && duration > 0.0 {
+        return Some(duration);
+    }
+    // Truco estándar: saltar muy lejos obliga al decodificador a calcularla.
+    video.set_current_time(1e101);
+    for _ in 0..90 {
+        gloo_timers::future::TimeoutFuture::new(16).await;
+        let value = video.duration();
+        if value.is_finite() && value > 0.0 {
+            video.set_current_time(0.0);
+            return Some(value);
+        }
+    }
+    None
+}
+
 async fn capture_video_frames(
+    video: &HtmlVideoElement,
+    name: &str,
+    settings: &ImportSettings,
+    aspect: f32,
+    fps: f64,
+    duration: f64,
+    progress: ProgressFn,
+) -> Result<VideoClip, String> {
+    let mut setup = prepare_capture(video, settings, aspect)?;
+    let fps = fps.clamp(2.0, 30.0);
+    let total = ((duration * fps).floor() as usize).clamp(1, MAX_VIDEO_FRAMES);
+
+    let mut frames: Vec<Vec<Cell>> = Vec::with_capacity(total);
+    let (mut cols, mut rows) = (0usize, 0usize);
+    for i in 0..total {
+        let t = (i as f64 / fps).min((duration - 0.001).max(0.0));
+        video.set_current_time(t);
+        wait_video_seek(video).await;
+        let (cells, c, r) = capture_frame(&mut setup, video)?;
+        if cells.is_empty() {
+            continue;
+        }
+        cols = c;
+        rows = r;
+        frames.push(cells);
+        if let Ok(mut progress) = progress.try_borrow_mut() {
+            (*progress)(i + 1, total);
+        }
+    }
+    if frames.is_empty() {
+        return Err("No se pudo capturar ningún fotograma".into());
+    }
+    Ok(VideoClip {
+        name: video_base_name(name),
+        cols,
+        rows,
+        fps,
+        duration,
+        frames,
+    })
+}
+
+/// Alternativa para vídeos sin duración declarada: reproducir en silencio y
+/// capturar a intervalos regulares hasta que termine o se agoten los frames.
+async fn capture_video_playback(
     video: &HtmlVideoElement,
     name: &str,
     settings: &ImportSettings,
@@ -289,22 +366,66 @@ async fn capture_video_frames(
     fps: f64,
     progress: ProgressFn,
 ) -> Result<VideoClip, String> {
-    let duration = video.duration();
-    if !duration.is_finite() || duration <= 0.0 {
-        return Err("El vídeo no tiene una duración válida".into());
+    let mut setup = prepare_capture(video, settings, aspect)?;
+    let fps = fps.clamp(2.0, 30.0);
+    video.set_current_time(0.0);
+    let _ = video.play();
+    gloo_timers::future::TimeoutFuture::new(120).await;
+
+    let mut frames: Vec<Vec<Cell>> = Vec::new();
+    let (mut cols, mut rows) = (0usize, 0usize);
+    let delay = (1000.0 / fps).round().max(16.0) as u32;
+    for _ in 0..MAX_VIDEO_FRAMES {
+        if video.ended() {
+            break;
+        }
+        if let Ok((cells, c, r)) = capture_frame(&mut setup, video) {
+            if !cells.is_empty() {
+                cols = c;
+                rows = r;
+                frames.push(cells);
+                if let Ok(mut progress) = progress.try_borrow_mut() {
+                    (*progress)(frames.len(), MAX_VIDEO_FRAMES);
+                }
+            }
+        }
+        gloo_timers::future::TimeoutFuture::new(delay).await;
     }
+    let _ = video.pause();
+    if frames.is_empty() {
+        return Err("El vídeo no se pudo reproducir para capturar fotogramas".into());
+    }
+    Ok(VideoClip {
+        name: video_base_name(name),
+        cols,
+        rows,
+        fps,
+        duration: frames.len() as f64 / fps,
+        frames,
+    })
+}
+
+struct CaptureSetup {
+    ctx: CanvasRenderingContext2d,
+    glyphs: engine::GlyphSet,
+    cw: u32,
+    ch: u32,
+    settings: ImportSettings,
+    aspect: f32,
+}
+
+fn prepare_capture(
+    video: &HtmlVideoElement,
+    settings: &ImportSettings,
+    aspect: f32,
+) -> Result<CaptureSetup, String> {
     let vw = video.video_width();
     let vh = video.video_height();
     if vw == 0 || vh == 0 {
         return Err("El vídeo no tiene imagen decodificable".into());
     }
-
-    let fps = fps.clamp(2.0, 30.0);
-    let total = ((duration * fps).floor() as usize).clamp(1, MAX_VIDEO_FRAMES);
-
     let mut settings = settings.clone();
     settings.columns = settings.columns.clamp(20, 160);
-
     let scale = (MAX_CAPTURE_WIDTH / vw as f64).min(1.0);
     let cw = ((vw as f64 * scale).round() as u32).max(2);
     let ch = ((vh as f64 * scale).round() as u32).max(2);
@@ -324,41 +445,37 @@ async fn capture_video_frames(
         .flatten()
         .and_then(|c| c.dyn_into::<CanvasRenderingContext2d>().ok())
         .ok_or("No hay contexto 2D")?;
-
     let glyphs = engine::GlyphSet::build(&engine::charset_chars(&settings));
-    let mut frames: Vec<Vec<Cell>> = Vec::with_capacity(total);
-    let (mut cols, mut rows) = (0usize, 0usize);
-    for i in 0..total {
-        let t = (i as f64 / fps).min((duration - 0.001).max(0.0));
-        video.set_current_time(t);
-        wait_video_seek(video).await;
-        ctx.draw_image_with_html_video_element_and_dw_and_dh(video, 0.0, 0.0, cw as f64, ch as f64)
-            .map_err(|_| "No se pudo dibujar el fotograma".to_string())?;
-        let data = ctx
-            .get_image_data(0.0, 0.0, cw as f64, ch as f64)
-            .map_err(|_| "No se pudieron leer los píxeles".to_string())?;
-        let converted = engine::convert_image(&data, &settings, &glyphs, aspect);
-        if converted.cells.is_empty() {
-            continue;
-        }
-        cols = converted.cols;
-        rows = converted.rows;
-        frames.push(converted.cells);
-        if let Ok(mut progress) = progress.try_borrow_mut() {
-            (*progress)(i + 1, total);
-        }
-    }
-    if frames.is_empty() {
-        return Err("No se pudo capturar ningún fotograma".into());
-    }
-    Ok(VideoClip {
-        name: video_base_name(name),
-        cols,
-        rows,
-        fps,
-        duration,
-        frames,
+    Ok(CaptureSetup {
+        ctx,
+        glyphs,
+        cw,
+        ch,
+        settings,
+        aspect,
     })
+}
+
+fn capture_frame(
+    setup: &mut CaptureSetup,
+    video: &HtmlVideoElement,
+) -> Result<(Vec<Cell>, usize, usize), String> {
+    setup
+        .ctx
+        .draw_image_with_html_video_element_and_dw_and_dh(
+            video,
+            0.0,
+            0.0,
+            setup.cw as f64,
+            setup.ch as f64,
+        )
+        .map_err(|_| "No se pudo dibujar el fotograma".to_string())?;
+    let data = setup
+        .ctx
+        .get_image_data(0.0, 0.0, setup.cw as f64, setup.ch as f64)
+        .map_err(|_| "No se pudieron leer los píxeles".to_string())?;
+    let converted = engine::convert_image(&data, &setup.settings, &setup.glyphs, setup.aspect);
+    Ok((converted.cells, converted.cols, converted.rows))
 }
 
 /// Espera a que el `seek` del vídeo termine y haya un fotograma decodificado.
@@ -375,6 +492,10 @@ async fn wait_video_seek(video: &HtmlVideoElement) {
 }
 
 fn cleanup_video(video: &HtmlVideoElement, url: &str) {
+    // Quita los handlers antes de tocar `src`: cambiar la fuente puede emitir
+    // `error`/`emptied` y esos closures ya no deben dispararse.
+    video.set_onloadedmetadata(None);
+    video.set_onerror(None);
     let _ = video.pause();
     video.set_src("");
     if let Some(body) = document().and_then(|d| d.body()) {

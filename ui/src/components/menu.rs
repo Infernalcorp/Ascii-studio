@@ -46,12 +46,17 @@ fn check_item(
 }
 
 fn menu_root(name: &'static str, open: RwSignal<Option<&'static str>>, items: Vec<View>) -> View {
+    let ctx = use_context::<Ctx>().expect("ctx");
+    let ctx_enter = ctx.clone();
+    let ctx_menu = ctx.clone();
+    let ctx_close = ctx.clone();
     view! {
         <div
             class="menu"
             on:mouseenter=move |_| {
                 if open.get_untracked().is_some() {
                     open.set(Some(name));
+                    ctx_enter.with(|ed| ed.menu_open = true);
                 }
             }
         >
@@ -59,12 +64,21 @@ fn menu_root(name: &'static str, open: RwSignal<Option<&'static str>>, items: Ve
                 class="menu-btn"
                 class:active=move || open.get() == Some(name)
                 on:click=move |_| {
-                    open.update(|o| *o = if *o == Some(name) { None } else { Some(name) });
+                    let next = if open.get_untracked() == Some(name) {
+                        None
+                    } else {
+                        Some(name)
+                    };
+                    open.set(next);
+                    ctx_menu.with(|ed| ed.menu_open = next.is_some());
                 }
             >
                 {name}
             </button>
-            <div class="dropdown" class:hidden=move || open.get() != Some(name) on:click=move |_| open.set(None)>{items}</div>
+            <div class="dropdown" class:hidden=move || open.get() != Some(name) on:click=move |_| {
+                open.set(None);
+                ctx_close.with(|ed| ed.menu_open = false);
+            }>{items}</div>
         </div>
     }
     .into_view()
@@ -74,6 +88,15 @@ fn menu_root(name: &'static str, open: RwSignal<Option<&'static str>>, items: Ve
 pub fn MenuBar() -> impl IntoView {
     let ctx = use_context::<Ctx>().expect("ctx");
     let open = create_rw_signal::<Option<&'static str>>(None);
+    let ctx_esc = ctx.clone();
+    let ctx_leave = ctx.clone();
+    let open_esc = open;
+    window_event_listener(ev::keydown, move |ev| {
+        if ev.key() == "Escape" && open_esc.get_untracked().is_some() {
+            open_esc.set(None);
+            ctx_esc.with(|ed| ed.menu_open = false);
+        }
+    });
 
     let ctx_file = ctx.clone();
     let file_items = vec![
@@ -341,7 +364,10 @@ pub fn MenuBar() -> impl IntoView {
     };
 
     view! {
-        <header class="menubar" on:mouseleave=move |_| open.set(None)>
+        <header class="menubar" on:mouseleave=move |_| {
+            open.set(None);
+            ctx_leave.with(|ed| ed.menu_open = false);
+        }>
             <div class="brand">
                 <span class="brand-mark">{icon("sparkles")}</span>
                 <span class="brand-name">"ASCII STUDIO"</span>

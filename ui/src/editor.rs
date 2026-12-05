@@ -139,6 +139,7 @@ pub struct ToolboxState {
     pub x: f32,
     pub y: f32,
     pub expanded: bool,
+    pub reorder: bool,
 }
 
 impl Default for ToolboxState {
@@ -148,6 +149,7 @@ impl Default for ToolboxState {
             x: 72.0,
             y: 132.0,
             expanded: false,
+            reorder: false,
         }
     }
 }
@@ -185,6 +187,7 @@ pub struct Editor {
     pub tool_order: Vec<Tool>,
     pub toolbox: ToolboxState,
     pub toolbox_drag: Option<(f32, f32)>,
+    pub menu_open: bool,
     pub timeline_drag: Option<TimelineDrag>,
     pub picker: Option<ColorPicker>,
     pub anim_history: Vec<(String, AnimDoc)>,
@@ -237,6 +240,7 @@ impl Editor {
             tool_order: Tool::ALL.to_vec(),
             toolbox: ToolboxState::default(),
             toolbox_drag: None,
+            menu_open: false,
             timeline_drag: None,
             picker: None,
             anim_history: Vec::new(),
@@ -292,7 +296,7 @@ impl Editor {
         };
         if let Some(raw) = storage.get_item("ascii.toolbox").ok().flatten() {
             let parts: Vec<&str> = raw.split(',').collect();
-            if parts.len() == 4 {
+            if parts.len() >= 4 {
                 if let (Ok(floating), Ok(x), Ok(y), Ok(expanded)) = (
                     parts[0].parse::<bool>(),
                     parts[1].parse::<f32>(),
@@ -304,6 +308,10 @@ impl Editor {
                         x,
                         y,
                         expanded,
+                        reorder: parts
+                            .get(4)
+                            .and_then(|value| value.parse::<bool>().ok())
+                            .unwrap_or(false),
                     };
                 }
             }
@@ -347,8 +355,12 @@ impl Editor {
             return;
         };
         let state = format!(
-            "{},{},{},{}",
-            self.toolbox.floating, self.toolbox.x, self.toolbox.y, self.toolbox.expanded
+            "{},{},{},{},{}",
+            self.toolbox.floating,
+            self.toolbox.x,
+            self.toolbox.y,
+            self.toolbox.expanded,
+            self.toolbox.reorder
         );
         let _ = storage.set_item("ascii.toolbox", &state);
         let order: Vec<String> = self

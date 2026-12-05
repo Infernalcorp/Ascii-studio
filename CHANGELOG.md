@@ -1,5 +1,26 @@
 # Changelog
 
+## 3.4.2
+
+### Corregido
+
+- **Importación de vídeo robusta**: los vídeos sin duración declarada (WebM
+  grabados, streams) ya no fallan; se resuelve la duración forzando el escaneo
+  de metadatos y, si no hay, se capturan los fotogramas reproduciendo el vídeo.
+- Eliminado el error de consola `closure invoked recursively or after being
+  dropped` al limpiar el reproductor de vídeo.
+- `Esc` cierra ahora el **selector de color** y los **desplegables de menú**.
+- La barra de estado muestra el **número real** de pasos de deshacer/rehacer.
+
+### Mejorado
+
+- **Reordenar herramientas** con un modo explícito en la cabecera del toolbox
+  (ya no compite con los clics normales).
+- Los campos numéricos de animación (FPS, frames, X/Y/giro/alfa) tienen botones
+  `−`/`+` para cambiar en vivo.
+- El timeline muestra una pista con indicación aunque no haya objeto
+  seleccionado.
+
 ## 3.4.1
 
 ### Corregido

@@ -285,8 +285,13 @@ fn install_keyboard(ctx: Ctx) {
 
         match key.as_str() {
             "Escape" => {
-                let (modal, welcome) = ctx_key.read(|ed| (ed.modal, ed.show_welcome));
-                if modal != Modal::None {
+                let (picker, menu, modal, welcome) = ctx_key
+                    .read(|ed| (ed.picker.is_some(), ed.menu_open, ed.modal, ed.show_welcome));
+                if picker {
+                    ctx_key.with(|ed| ed.close_picker());
+                } else if menu {
+                    // El menú se cierra con su propio listener de Escape.
+                } else if modal != Modal::None {
                     ctx_key.with(|ed| ed.modal = Modal::None);
                 } else if welcome {
                     ctx_key.with(|ed| ed.show_welcome = false);

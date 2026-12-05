@@ -21,22 +21,22 @@ pub fn StatusBar() -> impl IntoView {
     let right = move || {
         let _ = ver.get();
         let (w, h, zoom, grid, fg, undo, redo) = ctx_right.read(|ed| {
+            let (undo, redo) = if ed.anim.is_some() {
+                (ed.anim_history.len(), ed.anim_future.len())
+            } else {
+                (
+                    ed.history.undo_labels().len(),
+                    ed.history.redo_labels().len(),
+                )
+            };
             (
                 ed.doc.width,
                 ed.doc.height,
                 ed.view.zoom,
                 ed.view.show_grid,
                 ed.opts.fg,
-                if ed.anim.is_some() {
-                    !ed.anim_history.is_empty()
-                } else {
-                    ed.history.can_undo()
-                },
-                if ed.anim.is_some() {
-                    !ed.anim_future.is_empty()
-                } else {
-                    ed.history.can_redo()
-                },
+                undo,
+                redo,
             )
         });
         let fg_hex = engine::hex(fg);
@@ -49,11 +49,7 @@ pub fn StatusBar() -> impl IntoView {
                 <span class="status-swatch" style=format!("background:{fg_hex}")></span>
             </span>
             <span class="status-item history-state">
-                {format!(
-                    "{} deshacer · {} rehacer",
-                    if undo { "1" } else { "0" },
-                    if redo { "1" } else { "0" }
-                )}
+                {format!("{undo} deshacer · {redo} rehacer")}
             </span>
         }
     };
