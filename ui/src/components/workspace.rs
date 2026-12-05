@@ -32,9 +32,11 @@ pub fn handle_file(ctx: &Ctx, file: File) {
                     ed.import = project.import;
                     ed.anim = project.anim;
                     if ed.anim.is_some() {
+                        ed.panel = PanelTab::Anim;
                         ed.anim_frame = 0;
                         ed.anim_sel_obj = None;
-                        ed.panel = PanelTab::Anim;
+                        ed.anim_playing = false;
+                        ed.apply_anim_frame(0);
                     }
                     ed.rebuild_glyphs();
                     let (w, h) = (ed.doc.width, ed.doc.height);

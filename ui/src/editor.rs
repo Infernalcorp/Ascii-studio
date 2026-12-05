@@ -549,7 +549,10 @@ impl Editor {
         self.status = "Proyecto de animación creado".into();
     }
 
-    pub fn load_anim(&mut self, anim: AnimDoc) {
+    pub fn load_anim(&mut self, mut anim: AnimDoc) {
+        anim.cols = anim.cols.max(4);
+        anim.rows = anim.rows.max(4);
+        anim.frames = anim.frames.max(1);
         let (cols, rows, name) = (anim.cols, anim.rows, anim.name.clone());
         self.anim = Some(anim);
         self.anim_frame = 0;
