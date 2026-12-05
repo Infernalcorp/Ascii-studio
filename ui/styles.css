@@ -59,7 +59,12 @@ button {
 }
 
 .file-input {
-  display: none;
+  position: fixed;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
 }
 
 .ico {

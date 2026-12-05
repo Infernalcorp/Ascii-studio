@@ -486,7 +486,7 @@ fn AboutModal() -> impl IntoView {
 #[component]
 fn ShortcutsModal() -> impl IntoView {
     let ctx = use_context::<Ctx>().expect("ctx");
-    let rows: [(&str, &str); 25] = [
+    let rows: [(&str, &str); 30] = [
         ("V / B / E", "Mover · lápiz · borrador"),
         ("G / R", "Relleno · degradado"),
         ("T / U", "Texto · formas"),
@@ -495,6 +495,11 @@ fn ShortcutsModal() -> impl IntoView {
         ("I / H / Z", "Cuentagotas · mano · zoom"),
         ("Flechas / Shift+Flechas", "Mover 1 celda · 10 celdas"),
         ("Alt + arrastrar (V)", "Duplicar la selección"),
+        ("Espacio (vídeo/anim)", "Reproducir · pausar"),
+        ("←/→ · Shift + ←/→", "Fotograma ±1 · ±10"),
+        ("J / K / L", "Fotograma atrás · pausa · reproducir"),
+        ("Home / End", "Primer · último fotograma"),
+        ("D", "Colores por defecto"),
         ("Espacio + arrastrar", "Mover la vista"),
         ("Rueda", "Zoom centrado en el cursor"),
         ("Ctrl+Z / Ctrl+Y", "Deshacer · rehacer"),

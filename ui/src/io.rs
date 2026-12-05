@@ -3,6 +3,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use base64::Engine;
 use serde::{Deserialize, Serialize};
 use wasm_bindgen::prelude::*;
 use wasm_bindgen::JsCast;
@@ -19,9 +20,7 @@ use crate::video::VideoClip;
 
 /// Fotogramas máximos que se capturan de un vídeo. Suficiente para un clip
 /// corto sin disparar el uso de memoria del WebAssembly.
-const MAX_VIDEO_FRAMES: usize = 180;
-/// Ancho máximo al que se rasteriza el vídeo antes de convertirlo a ASCII.
-const MAX_CAPTURE_WIDTH: f64 = 720.0;
+const MAX_VIDEO_FRAMES: usize = 300;
 
 type ProgressFn = Rc<RefCell<Box<dyn FnMut(usize, usize)>>>;
 
@@ -33,7 +32,7 @@ extern "C" {
     async fn tauri_invoke(command: &str, args: JsValue) -> Result<JsValue, JsValue>;
 }
 
-fn tauri_available() -> bool {
+pub fn tauri_available() -> bool {
     web_sys::window()
         .and_then(|w| {
             let win: &JsValue = w.as_ref();
@@ -41,6 +40,84 @@ fn tauri_available() -> bool {
         })
         .map(|v| !v.is_undefined() && !v.is_null())
         .unwrap_or(false)
+}
+
+pub const PICK_CANCELLED: &str = "__cancelled__";
+
+fn mime_for_name(name: &str) -> String {
+    let lower = name.to_lowercase();
+    let mime = if lower.ends_with(".mp4") {
+        "video/mp4"
+    } else if lower.ends_with(".webm") {
+        "video/webm"
+    } else if lower.ends_with(".mov") {
+        "video/quicktime"
+    } else if lower.ends_with(".mkv") {
+        "video/x-matroska"
+    } else if lower.ends_with(".ogv") {
+        "video/ogg"
+    } else if lower.ends_with(".json") || lower.ends_with(".ascs") {
+        "application/json"
+    } else if lower.ends_with(".jpg") || lower.ends_with(".jpeg") {
+        "image/jpeg"
+    } else if lower.ends_with(".webp") {
+        "image/webp"
+    } else if lower.ends_with(".gif") {
+        "image/gif"
+    } else if lower.ends_with(".bmp") {
+        "image/bmp"
+    } else {
+        "image/png"
+    };
+    mime.to_string()
+}
+
+/// Abre el diálogo nativo del backend Tauri y entrega el archivo como `File`
+/// para reutilizar exactamente el mismo flujo que el input del navegador.
+pub fn pick_native_file(kind: &str, cb: impl FnOnce(Result<File, String>) + 'static) {
+    let kind = kind.to_string();
+    wasm_bindgen_futures::spawn_local(async move {
+        let args = js_sys::Object::new();
+        let _ = js_sys::Reflect::set(&args, &JsValue::from_str("kind"), &JsValue::from_str(&kind));
+        match tauri_invoke("pick_media", args.into()).await {
+            Ok(value) => {
+                if value.is_null() || value.is_undefined() {
+                    cb(Err(PICK_CANCELLED.to_string()));
+                    return;
+                }
+                let name = js_sys::Reflect::get(&value, &JsValue::from_str("name"))
+                    .ok()
+                    .and_then(|field| field.as_string())
+                    .unwrap_or_else(|| "archivo".to_string());
+                let data = js_sys::Reflect::get(&value, &JsValue::from_str("data"))
+                    .ok()
+                    .and_then(|field| field.as_string())
+                    .unwrap_or_default();
+                let bytes = match base64::engine::general_purpose::STANDARD.decode(data.as_bytes())
+                {
+                    Ok(bytes) => bytes,
+                    Err(error) => {
+                        cb(Err(format!("Archivo inválido: {error}")));
+                        return;
+                    }
+                };
+                let array = js_sys::Uint8Array::from(bytes.as_slice());
+                let parts = js_sys::Array::new();
+                parts.push(&array);
+                let options = web_sys::FilePropertyBag::new();
+                options.set_type(&mime_for_name(&name));
+                match web_sys::File::new_with_u8_array_sequence_and_options(&parts, &name, &options)
+                {
+                    Ok(file) => cb(Ok(file)),
+                    Err(_) => cb(Err("No se pudo preparar el archivo".into())),
+                }
+            }
+            Err(error) => cb(Err(format!(
+                "No se pudo abrir el diálogo: {}",
+                error.as_string().unwrap_or_default()
+            ))),
+        }
+    });
 }
 
 #[derive(Serialize, Deserialize)]
@@ -255,17 +332,9 @@ pub fn load_video(
         let settings = settings.clone();
         wasm_bindgen_futures::spawn_local(async move {
             let duration = resolve_video_duration(&video).await;
-            let result = match duration {
-                Some(duration) => {
-                    capture_video_frames(&video, &name, &settings, aspect, fps, duration, progress)
-                        .await
-                }
-                None => {
-                    // Sin metadatos de duración (WebM de MediaRecorder, streams):
-                    // capturamos reproduciendo en tiempo real.
-                    capture_video_playback(&video, &name, &settings, aspect, fps, progress).await
-                }
-            };
+            let result =
+                capture_video_playback(&video, &name, &settings, aspect, fps, duration, progress)
+                    .await;
             cleanup_video(&video, &url);
             if let Some(cb) = done.borrow_mut().take() {
                 cb(result);
@@ -364,10 +433,14 @@ async fn capture_video_playback(
     settings: &ImportSettings,
     aspect: f32,
     fps: f64,
+    duration: Option<f64>,
     progress: ProgressFn,
 ) -> Result<VideoClip, String> {
     let mut setup = prepare_capture(video, settings, aspect)?;
     let fps = fps.clamp(2.0, 30.0);
+    let total = duration
+        .map(|value| ((value * fps).floor() as usize).clamp(1, MAX_VIDEO_FRAMES))
+        .unwrap_or(MAX_VIDEO_FRAMES);
     video.set_current_time(0.0);
     let _ = video.play();
     gloo_timers::future::TimeoutFuture::new(120).await;
@@ -375,7 +448,7 @@ async fn capture_video_playback(
     let mut frames: Vec<Vec<Cell>> = Vec::new();
     let (mut cols, mut rows) = (0usize, 0usize);
     let delay = (1000.0 / fps).round().max(16.0) as u32;
-    for _ in 0..MAX_VIDEO_FRAMES {
+    for _ in 0..total {
         if video.ended() {
             break;
         }
@@ -385,8 +458,13 @@ async fn capture_video_playback(
                 rows = r;
                 frames.push(cells);
                 if let Ok(mut progress) = progress.try_borrow_mut() {
-                    (*progress)(frames.len(), MAX_VIDEO_FRAMES);
+                    (*progress)(frames.len(), total);
                 }
+            }
+        }
+        if let Some(value) = duration {
+            if video.current_time() >= value - 0.001 {
+                break;
             }
         }
         gloo_timers::future::TimeoutFuture::new(delay).await;
@@ -395,12 +473,16 @@ async fn capture_video_playback(
     if frames.is_empty() {
         return Err("El vídeo no se pudo reproducir para capturar fotogramas".into());
     }
+    let captured_duration = duration.unwrap_or(frames.len() as f64 / fps);
+    // Si la captura en tiempo real no alcanzó el fps objetivo, guardamos el fps
+    // real para que la reproducción mantenga la duración correcta.
+    let effective_fps = (frames.len() as f64 / captured_duration.max(0.001)).clamp(2.0, fps);
     Ok(VideoClip {
         name: video_base_name(name),
         cols,
         rows,
-        fps,
-        duration: frames.len() as f64 / fps,
+        fps: effective_fps,
+        duration: captured_duration,
         frames,
     })
 }
@@ -426,9 +508,10 @@ fn prepare_capture(
     }
     let mut settings = settings.clone();
     settings.columns = settings.columns.clamp(20, 160);
-    let scale = (MAX_CAPTURE_WIDTH / vw as f64).min(1.0);
-    let cw = ((vw as f64 * scale).round() as u32).max(2);
-    let ch = ((vh as f64 * scale).round() as u32).max(2);
+    // Rasterizar a resolución de rejilla (no a 720p): la conversión ASCII
+    // procesa ~50 veces menos píxeles por fotograma y la captura es fluida.
+    let cw = settings.columns;
+    let ch = (((cw as f64) * (vh as f64 / vw as f64)).round().max(2.0)) as u32;
 
     let Some(doc) = document() else {
         return Err("Sin documento".into());
@@ -480,15 +563,15 @@ fn capture_frame(
 
 /// Espera a que el `seek` del vídeo termine y haya un fotograma decodificado.
 async fn wait_video_seek(video: &HtmlVideoElement) {
-    gloo_timers::future::TimeoutFuture::new(10).await;
+    gloo_timers::future::TimeoutFuture::new(3).await;
     for _ in 0..240 {
         if !video.seeking() && video.ready_state() >= 2 {
             break;
         }
-        gloo_timers::future::TimeoutFuture::new(16).await;
+        gloo_timers::future::TimeoutFuture::new(8).await;
     }
-    // Un pequeño margen para que el códec pinte el fotograma solicitado.
-    gloo_timers::future::TimeoutFuture::new(20).await;
+    // Margen mínimo para que el códec pinte el fotograma solicitado.
+    gloo_timers::future::TimeoutFuture::new(4).await;
 }
 
 fn cleanup_video(video: &HtmlVideoElement, url: &str) {

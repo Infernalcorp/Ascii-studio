@@ -37,6 +37,8 @@ pub enum Command {
     AnimDeleteObject,
     AnimDuplicateObject,
     AnimRemoveKey,
+    FrameStep(i32),
+    FrameEdge(bool),
     ToggleOnion,
     Nudge(i32, i32),
     ImportSettings,
@@ -82,8 +84,8 @@ pub enum Command {
 pub fn exec(ctx: &Ctx, cmd: Command) {
     match cmd {
         Command::NewDoc => ctx.with(|ed| ed.modal = Modal::NewDoc),
-        Command::OpenImage => click_input("file-image"),
-        Command::OpenVideo => click_input("file-video"),
+        Command::OpenImage => open_media(ctx, "image"),
+        Command::OpenVideo => open_media(ctx, "video"),
         Command::VideoPlayPause => {
             let (has, playing) = ctx.read(|ed| (ed.video.is_some(), ed.video_playing));
             if !has {
@@ -272,6 +274,43 @@ pub fn exec(ctx: &Ctx, cmd: Command) {
                 });
             }
         }
+        Command::FrameStep(delta) => {
+            ctx.with(|ed| {
+                if ed.anim.is_some() {
+                    ed.pause_anim();
+                    let len = ed.anim_len();
+                    let next = (ed.anim_frame as i32 + delta).clamp(0, len.saturating_sub(1) as i32)
+                        as usize;
+                    ed.apply_anim_frame(next);
+                    ed.status = format!("Fotograma {} / {}", next + 1, len.max(1));
+                } else if ed.video.is_some() {
+                    ed.pause_video();
+                    let len = ed.video_len();
+                    let next = (ed.video_frame as i32 + delta)
+                        .clamp(0, len.saturating_sub(1) as i32)
+                        as usize;
+                    ed.apply_video_frame(next);
+                    ed.status = format!("Fotograma {} / {}", next + 1, len.max(1));
+                }
+            });
+        }
+        Command::FrameEdge(start) => {
+            ctx.with(|ed| {
+                if ed.anim.is_some() {
+                    ed.pause_anim();
+                    let len = ed.anim_len();
+                    let frame = if start { 0 } else { len.saturating_sub(1) };
+                    ed.apply_anim_frame(frame);
+                    ed.status = format!("Fotograma {} / {}", frame + 1, len.max(1));
+                } else if ed.video.is_some() {
+                    ed.pause_video();
+                    let len = ed.video_len();
+                    let frame = if start { 0 } else { len.saturating_sub(1) };
+                    ed.apply_video_frame(frame);
+                    ed.status = format!("Fotograma {} / {}", frame + 1, len.max(1));
+                }
+            });
+        }
         Command::ToggleOnion => {
             ctx.with(|ed| {
                 ed.view.onion = !ed.view.onion;
@@ -288,7 +327,7 @@ pub fn exec(ctx: &Ctx, cmd: Command) {
         Command::Nudge(dx, dy) => {
             ctx.ed.borrow_mut().nudge(dx, dy);
         }
-        Command::OpenProject => click_input("file-project"),
+        Command::OpenProject => open_media(ctx, "project"),
         Command::SaveProject => {
             io::save_project(&ctx.ed.borrow());
             ctx.with(|ed| ed.status = "Proyecto guardado (.ascs.json)".into());
@@ -622,6 +661,25 @@ fn start_anim_playback(ctx: Ctx, token: u64) {
                 break;
             }
         }
+    });
+}
+
+/// Abre archivos con el diálogo nativo del backend en escritorio y con el input
+/// oculto en el navegador.
+fn open_media(ctx: &Ctx, kind: &str) {
+    if !io::tauri_available() {
+        click_input(match kind {
+            "video" => "file-video",
+            "project" => "file-project",
+            _ => "file-image",
+        });
+        return;
+    }
+    let ctx = ctx.clone();
+    io::pick_native_file(kind, move |result| match result {
+        Ok(file) => crate::components::workspace::handle_file(&ctx, file),
+        Err(error) if error == io::PICK_CANCELLED => {}
+        Err(error) => ctx.with(|ed| ed.status = error),
     });
 }
 

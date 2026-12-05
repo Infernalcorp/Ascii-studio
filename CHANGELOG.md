@@ -1,5 +1,24 @@
 # Changelog
 
+## 3.4.3
+
+### Corregido
+
+- **Apertura de archivos desde la bienvenida y los menús**: en escritorio se usa
+  el **diálogo nativo del backend** (siempre en primer plano), con fallback al
+  input en navegador. Los inputs ocultos dejan de tener `display:none`.
+- Captura de vídeo **en tiempo real**: se reproduce el vídeo y se muestrean los
+  fotogramas, guardando el **fps efectivo** para que la duración sea correcta.
+- Rasterizado del vídeo directamente a resolución de rejilla (menos CPU por
+  fotograma) y **modo rápido (tono)** activado por defecto, desactivable.
+- Hasta **300 fotogramas** por vídeo.
+
+### Añadido
+
+- Transporte estilo CapCut: **Espacio** play/pausa en vídeo/animación,
+  **←/→** ±1 fotograma (**Shift** ±10), **Home/End**, **J/K/L** y **D** para
+  resetear colores.
+
 ## 3.4.2
 
 ### Corregido

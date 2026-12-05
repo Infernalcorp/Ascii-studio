@@ -172,7 +172,22 @@ fn install_keyboard(ctx: Ctx) {
 
         if key == " " {
             ev.prevent_default();
-            ctx_key.with(|ed| ed.panning_space = true);
+            if ev.repeat() {
+                return;
+            }
+            let media = ctx_key.read(|ed| ed.anim.is_some() || ed.video.is_some());
+            if media {
+                let cmd = ctx_key.read(|ed| {
+                    if ed.anim.is_some() {
+                        actions::Command::AnimPlayPause
+                    } else {
+                        actions::Command::VideoPlayPause
+                    }
+                });
+                actions::exec(&ctx_key, cmd);
+            } else {
+                ctx_key.with(|ed| ed.panning_space = true);
+            }
             return;
         }
 
@@ -283,6 +298,7 @@ fn install_keyboard(ctx: Ctx) {
             return;
         }
 
+        let media = ctx_key.read(|ed| ed.anim.is_some() || ed.video.is_some());
         match key.as_str() {
             "Escape" => {
                 let (picker, menu, modal, welcome) = ctx_key
@@ -305,14 +321,67 @@ fn install_keyboard(ctx: Ctx) {
             }
             "ArrowUp" | "ArrowDown" | "ArrowLeft" | "ArrowRight" => {
                 ev.prevent_default();
-                let d = if shift { 10 } else { 1 };
-                let (dx, dy) = match key.as_str() {
-                    "ArrowUp" => (0, -d),
-                    "ArrowDown" => (0, d),
-                    "ArrowLeft" => (-d, 0),
-                    _ => (d, 0),
-                };
-                actions::exec(&ctx_key, actions::Command::Nudge(dx, dy));
+                let (anim, video, selected) =
+                    ctx_key.read(|ed| (ed.anim.is_some(), ed.video.is_some(), ed.anim_sel_obj));
+                let moves_object = anim && selected.is_some();
+                if (anim || video) && !moves_object {
+                    let delta = match key.as_str() {
+                        "ArrowLeft" => -1,
+                        "ArrowRight" => 1,
+                        _ => 0,
+                    };
+                    if delta != 0 {
+                        let step = if shift { 10 } else { 1 };
+                        actions::exec(&ctx_key, actions::Command::FrameStep(delta * step));
+                    }
+                } else {
+                    let d = if shift { 10 } else { 1 };
+                    let (dx, dy) = match key.as_str() {
+                        "ArrowUp" => (0, -d),
+                        "ArrowDown" => (0, d),
+                        "ArrowLeft" => (-d, 0),
+                        _ => (d, 0),
+                    };
+                    actions::exec(&ctx_key, actions::Command::Nudge(dx, dy));
+                }
+            }
+            "Home" if media => {
+                ev.prevent_default();
+                actions::exec(&ctx_key, actions::Command::FrameEdge(true));
+            }
+            "End" if media => {
+                ev.prevent_default();
+                actions::exec(&ctx_key, actions::Command::FrameEdge(false));
+            }
+            "j" | "J" if media => {
+                actions::exec(&ctx_key, actions::Command::FrameStep(-1));
+            }
+            "k" | "K" if media => {
+                ctx_key.with(|ed| {
+                    if ed.anim.is_some() {
+                        ed.pause_anim();
+                    } else {
+                        ed.pause_video();
+                    }
+                    ed.status = "Pausa".into();
+                });
+            }
+            "l" | "L" if media => {
+                let cmd = ctx_key.read(|ed| {
+                    if ed.anim.is_some() {
+                        actions::Command::AnimPlayPause
+                    } else {
+                        actions::Command::VideoPlayPause
+                    }
+                });
+                actions::exec(&ctx_key, cmd);
+            }
+            "d" => {
+                ctx_key.with(|ed| {
+                    ed.opts.fg = crate::model::WHITE;
+                    ed.opts.bg = crate::model::BLACK;
+                    ed.status = "Colores por defecto".into();
+                });
             }
             "F1" => {
                 ev.prevent_default();

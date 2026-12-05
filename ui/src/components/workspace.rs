@@ -7,6 +7,7 @@ use web_sys::{File, MouseEvent, ResizeObserver};
 use crate::actions::{self, Command};
 use crate::components::icon;
 use crate::editor::{Ctx, Modal, PanelTab};
+use crate::engine::ConvertMode;
 use crate::io;
 use crate::tools;
 
@@ -66,7 +67,19 @@ pub fn handle_file(ctx: &Ctx, file: File) {
 }
 
 fn handle_video(ctx: &Ctx, file: File) {
-    let (settings, aspect, fps) = ctx.read(|ed| (ed.import.clone(), ed.doc.aspect, ed.video_fps));
+    let (mut settings, aspect, fps, fast) = ctx.read(|ed| {
+        (
+            ed.import.clone(),
+            ed.doc.aspect,
+            ed.video_fps,
+            ed.video_fast,
+        )
+    });
+    if fast {
+        // El modo tono es mucho más rápido por fotograma; el shape-match
+        // detallado queda disponible desactivando la captura rápida.
+        settings.mode = ConvertMode::Tone;
+    }
     ctx.with(|ed| ed.status = "Analizando vídeo…".into());
 
     let ctx_progress = ctx.clone();

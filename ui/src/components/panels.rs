@@ -578,6 +578,7 @@ fn VideoPanel() -> impl IntoView {
     };
 
     let loop_now = ctx.read(|ed| ed.video_loop);
+    let fast_now = ctx.read(|ed| ed.video_fast);
     let speed_now = ctx.read(|ed| ed.video_speed);
     let speed_index = (speed_now * 100.0).round() as i32;
 
@@ -599,8 +600,9 @@ fn VideoPanel() -> impl IntoView {
                 </button>
                 <div class="section-note">{info}</div>
                 <div class="section-note">
-                    "Se capturan hasta 180 fotogramas a 10 fps con el motor ASCII actual. Ajusta columnas, glifos y color antes de abrir el vídeo."
+                    "Hasta 300 fotogramas. Ajusta columnas, rampa y color antes de abrir el vídeo. La captura rápida usa modo tono; desactívala para shape-match detallado."
                 </div>
+                {check_box(&ctx, "Captura rápida (tono)", fast_now, |ed, v| ed.video_fast = v)}
             </div>
             <div class="panel-section">
                 <div class="section-head"><span>"Reproducción"</span></div>

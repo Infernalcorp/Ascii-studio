@@ -28,9 +28,46 @@ fn app_version() -> String {
     env!("CARGO_PKG_VERSION").to_string()
 }
 
+#[derive(serde::Serialize)]
+struct PickedFile {
+    name: String,
+    kind: String,
+    data: String,
+}
+
+/// Abre el diálogo nativo de Windows desde el backend (siempre en primer plano)
+/// y devuelve el archivo en base64 para reutilizar el flujo del frontend.
+#[tauri::command]
+fn pick_media(kind: String) -> Result<Option<PickedFile>, String> {
+    let dialog = rfd::FileDialog::new().set_title("Abrir en ASCII Studio");
+    let dialog = match kind.as_str() {
+        "video" => dialog.add_filter("Vídeo", &["mp4", "webm", "mov", "m4v", "mkv", "ogv"]),
+        "project" => dialog.add_filter("Proyecto ASCII Studio", &["json", "ascs"]),
+        _ => dialog.add_filter("Imagen", &["png", "jpg", "jpeg", "webp", "gif", "bmp"]),
+    };
+    let Some(path) = dialog.pick_file() else {
+        return Ok(None);
+    };
+    let bytes = std::fs::read(&path)
+        .map_err(|e| format!("No se pudo leer el archivo: {e}"))?;
+    let name = path
+        .file_name()
+        .map(|value| value.to_string_lossy().to_string())
+        .unwrap_or_else(|| "archivo".to_string());
+    Ok(Some(PickedFile {
+        name,
+        kind,
+        data: base64::engine::general_purpose::STANDARD.encode(bytes),
+    }))
+}
+
 fn main() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![save_export, app_version])
+        .invoke_handler(tauri::generate_handler![
+            save_export,
+            app_version,
+            pick_media
+        ])
         .setup(|app| {
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.show();
