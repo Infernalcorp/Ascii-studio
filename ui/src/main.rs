@@ -1,4 +1,4 @@
-//! ASCII Studio 3.1 — editor profesional de arte ASCII para imagen y vídeo.
+//! ASCII Studio — editor de arte ASCII para imagen, vídeo y animación.
 //!
 //! Toda la lógica vive en Rust: motor de conversión, modelo de celdas/capas,
 //! selecciones, historial y exportadores. La UI es Leptos CSR y dibuja con
@@ -50,6 +50,61 @@ fn is_editing(target: Option<web_sys::EventTarget>) -> bool {
     el.dyn_ref::<HtmlElement>()
         .map(|h| h.is_content_editable())
         .unwrap_or(false)
+}
+
+fn install_toolbox_drag(ctx: Ctx) {
+    let ctx_move = ctx.clone();
+    window_event_listener(ev::pointermove, move |ev| {
+        let Some((offset_x, offset_y)) = ctx_move.read(|ed| ed.toolbox_drag) else {
+            return;
+        };
+        let (w, h) = web_sys::window()
+            .map(|win| {
+                (
+                    win.inner_width()
+                        .ok()
+                        .and_then(|v| v.as_f64())
+                        .unwrap_or(1200.0) as f32,
+                    win.inner_height()
+                        .ok()
+                        .and_then(|v| v.as_f64())
+                        .unwrap_or(800.0) as f32,
+                )
+            })
+            .unwrap_or((1200.0, 800.0));
+        let x = (ev.client_x() as f32 - offset_x).clamp(0.0, (w - 60.0).max(0.0));
+        let y = (ev.client_y() as f32 - offset_y).clamp(0.0, (h - 80.0).max(0.0));
+        ctx_move.with(|ed| {
+            ed.toolbox.floating = true;
+            ed.toolbox.x = x;
+            ed.toolbox.y = y;
+        });
+    });
+
+    let ctx_up = ctx.clone();
+    window_event_listener(ev::pointerup, move |_| {
+        if ctx_up.read(|ed| ed.toolbox_drag.is_some()) {
+            ctx_up.with(|ed| {
+                ed.toolbox_drag = None;
+                ed.persist_toolbox();
+            });
+        }
+    });
+}
+
+fn install_timeline_drag(ctx: Ctx) {
+    let ctx_move = ctx.clone();
+    window_event_listener(ev::pointermove, move |ev| {
+        if ctx_move.read(|ed| ed.timeline_drag.is_some()) {
+            ctx_move.with(|ed| ed.drag_timeline_to(ev.client_x() as f32));
+        }
+    });
+    let ctx_up = ctx.clone();
+    window_event_listener(ev::pointerup, move |_| {
+        if ctx_up.read(|ed| ed.timeline_drag.is_some()) {
+            ctx_up.with(|ed| ed.end_timeline_drag());
+        }
+    });
 }
 
 fn install_keyboard(ctx: Ctx) {
@@ -270,6 +325,8 @@ fn App() -> impl IntoView {
     provide_context(ctx.clone());
 
     install_keyboard(ctx.clone());
+    install_toolbox_drag(ctx.clone());
+    install_timeline_drag(ctx.clone());
 
     // Recalibra los glifos cuando la fuente web ya está disponible.
     let ctx_font = ctx.clone();

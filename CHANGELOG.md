@@ -1,0 +1,50 @@
+# Changelog
+
+## 3.3.0 — «Forge»
+
+### Corregido
+- **Iconos**: los SVG se generaban sin `<path>`, así que ningún icono se
+  dibujaba desde la 3.0. Ahora se ven en caja de herramientas, botones,
+  pestañas, menús y modales.
+- **Botones invisibles**: contraste subido, eliminada la opacidad de los
+  botones de objeto y añadidos iconos/tooltips a la barra de opciones y al
+  zoom.
+- **Pestañas del panel** ya no se solapan (grid de 3 columnas).
+- **Campos numéricos** (FPS, frames, X/Y/Giro/Alfa) ya no se colapsan.
+- **Versión única**: el modal «Acerca de» muestra la versión real
+  (`CARGO_PKG_VERSION`) en lugar de «3.0.0».
+- El panel Historial y la barra de estado reflejan el undo/redo de la animación.
+
+### Añadido
+- **Caja de herramientas tipo Illustrator**: flotante, arrastrable, acoplable,
+  reordenable con drag & drop, densidad compacta/expandida y posición/orden
+  persistidos en `localStorage`.
+- **Timeline de animación**: pista de keyframes con arrastre, playhead y salto
+  de fotograma con un clic.
+- **Onion skin**: fantasmas del fotograma anterior y siguiente.
+- **Undo/redo de animación** con pila de instantáneas etiquetadas.
+- **«Variar esta animación»**: semilla y velocidad aleatorias por objeto.
+- **Exportar deshabilitado** cuando la animación no tiene objetos.
+
+### Cambios
+- Flechas en modo animación: mueven el objeto seleccionado o avisan de que no
+  hay selección.
+- Redimensionar el lienzo en animación sincroniza el proyecto.
+
+## 3.2.0
+
+- Editor de animación ASCII: objetos con keyframes, glifos que rotan y se
+  mezclan, 8 assets integrados, selección/arrastre de objetos sobre el lienzo,
+  demo y exportación GIF + WebM sin ffmpeg.
+- Herramienta V: mueve solo la selección flotante, `Alt` duplica, flechas
+  desplazan 1/10 celdas.
+
+## 3.1.0
+
+- Vídeo MVP: importación local sin ffmpeg, reproducción con velocidad y bucle,
+  navegación por fotogramas y exportación GIF.
+
+## 3.0.0
+
+- Primera edición del editor de imagen en Rust + Leptos + Tauri: motor
+  shape-match, capas, selecciones, historial y exportación PNG/TXT/HTML/SVG/ANSI.

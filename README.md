@@ -1,4 +1,4 @@
-# ASCII Studio 3.2
+# ASCII Studio 3.3
 
 Editor de arte ASCII para imagen, vídeo y animación, instalable y actualizable
 desde el launcher **Infernal Studio**.
@@ -45,6 +45,13 @@ dependencias de Python.
 - **Herramienta V mejorada**: mueve solo la selección flotante, `Alt`+arrastrar
   duplica, flechas desplazan 1 celda (`Shift` = 10) y en modo animación
   selecciona y arrastra objetos directamente sobre el lienzo.
+- **Caja de herramientas 3.3**: flotante y arrastrable, se acopla a la izquierda,
+  se reordena con drag & drop, tiene densidad compacta/expandida y recuerda su
+  posición y orden.
+- **Timeline y onion skin**: keyframes arrastrables sobre la pista, playhead,
+  salto de fotograma y fantasmas del frame anterior/siguiente.
+- **Iconos arreglados**: los SVG no incluían `<path>`, por lo que ningún icono
+  se dibujaba; ahora toda la interfaz muestra sus iconos.
 
 ## Cómo se usa
 
@@ -105,10 +112,10 @@ src-tauri/src/main.rs  Shell Tauri y guardado nativo
 
 ## Alcance y siguiente fase
 
-La 3.2 añade el **editor de animación**: objetos con keyframes, glifos que rotan
-y se mezclan por fotograma, assets integrados, selección y arrastre de objetos
-sobre el lienzo, y exportación GIF + WebM sin ffmpeg. La 3.3 se centrará en
-timeline visual con arrastre de keyframes, onion skin, audio y más presets.
+La 3.3 («Forge») es la actualización de interfaz: iconos arreglados de raíz,
+caja de herramientas flotante y reordenable, timeline con keyframes
+arrastrables, onion skin, undo/redo de animación y auditoría de todos los
+botones. La 3.4 se centrará en MP4, segmentación de vídeo y más presets.
 El proyecto anterior en Python (ASCII Video Studio 2.2.0) vive en
 `apps/ascii-video/`.
 
@@ -116,5 +123,5 @@ El proyecto anterior en Python (ASCII Video Studio 2.2.0) vive en
 
 | App | Versión | Tecnología | Ruta | Tags de release |
 | --- | --- | --- | --- | --- |
-| ASCII Studio (imagen + vídeo + animación) | 3.2.0 | Rust + Leptos + Tauri | `src-tauri/`, `ui/` | `ascii-studio-v*` |
+| ASCII Studio (imagen + vídeo + animación) | 3.3.0 | Rust + Leptos + Tauri | `src-tauri/`, `ui/` | `ascii-studio-v*` |
 | ASCII Video Studio (legacy) | 2.2.0 | Python + PyQt6 | `apps/ascii-video/` | `ascii-v*` |

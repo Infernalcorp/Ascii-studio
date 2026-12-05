@@ -95,10 +95,65 @@ pub fn paint(ctx: &Ctx) {
 
     let ed = ctx.ed.borrow();
     draw_document(&g, &ed, w, h, dpr, pw, ph);
+    draw_anim_onion(&g, &ed);
     draw_anim_selection(&g, &ed);
     if ed.view.show_rulers {
         draw_rulers(&g, &ed, w, h);
     }
+}
+
+/// Fantasmas de los fotogramas anterior y siguiente (onion skin).
+fn draw_anim_onion(g: &CanvasRenderingContext2d, ed: &Editor) {
+    if !ed.view.onion {
+        return;
+    }
+    let Some(anim) = ed.anim.as_ref() else {
+        return;
+    };
+    let len = anim.len();
+    if len < 2 {
+        return;
+    }
+    let frame = ed.anim_frame;
+    let cw = BASE_CW as f64 * ed.view.zoom as f64;
+    let ch = BASE_CH as f64 * ed.view.zoom as f64;
+    let ox = ed.view.pan_x as f64;
+    let oy = ed.view.pan_y as f64;
+    let font = (ch * 0.98).max(1.0);
+    g.save();
+    g.set_text_align("center");
+    g.set_text_baseline("middle");
+    g.set_font(&format!(
+        "{font}px 'JetBrains Mono', 'Cascadia Mono', Consolas, monospace"
+    ));
+    let neighbors = [
+        frame.checked_sub(1),
+        if frame + 1 < len {
+            Some(frame + 1)
+        } else {
+            None
+        },
+    ];
+    for neighbor in neighbors {
+        let Some(index) = neighbor else {
+            continue;
+        };
+        let cells = anim.compose(index);
+        g.set_global_alpha(0.16);
+        for y in 0..anim.rows {
+            for x in 0..anim.cols {
+                let c = cells[y * anim.cols + x];
+                if c.a == 0 || c.ch == ' ' {
+                    continue;
+                }
+                g.set_fill_style_str(&rgba(c.fg, 1.0));
+                let px = ox + x as f64 * cw + cw / 2.0;
+                let py = oy + y as f64 * ch + ch / 2.0;
+                let _ = g.fill_text(&c.ch.to_string(), px, py);
+            }
+        }
+    }
+    g.restore();
 }
 
 /// Recuadro del objeto animado seleccionado en el fotograma actual.

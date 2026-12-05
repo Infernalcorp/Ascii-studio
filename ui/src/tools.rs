@@ -565,6 +565,7 @@ pub fn on_down(ctx: &Ctx, sx: f32, sy: f32, shift: bool, alt: bool, middle: bool
             // En modo animación, V selecciona y arrastra objetos del proyecto.
             if ed.anim.is_some() {
                 if let Some(index) = ed.anim_hit_test(x, y) {
+                    ed.anim_record("Mover objeto");
                     ed.anim_sel_obj = Some(index);
                     let frame = ed.anim_frame;
                     let base = ed

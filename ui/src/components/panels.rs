@@ -1,6 +1,7 @@
 //! Paneles laterales: capas, ajustes, historial y exportación.
 
 use leptos::*;
+use wasm_bindgen::JsCast;
 
 use crate::actions::{self, Command};
 use crate::components::{check_box, color_field, icon, select_field, slider, text_field};
@@ -451,7 +452,24 @@ fn HistoryPanel() -> impl IntoView {
     let ctx_list = ctx.clone();
     let list = move || {
         let _ = ver.get();
-        let (undo, redo) = ctx_list.read(|ed| (ed.history.undo_labels(), ed.history.redo_labels()));
+        let (undo, redo) = ctx_list.read(|ed| {
+            if ed.anim.is_some() {
+                (
+                    ed.anim_history
+                        .iter()
+                        .map(|(label, _)| label.clone())
+                        .rev()
+                        .collect::<Vec<_>>(),
+                    ed.anim_future
+                        .iter()
+                        .map(|(label, _)| label.clone())
+                        .rev()
+                        .collect::<Vec<_>>(),
+                )
+            } else {
+                (ed.history.undo_labels(), ed.history.redo_labels())
+            }
+        });
         let ctx_u = ctx_list.clone();
         let ctx_r = ctx_list.clone();
         view! {
@@ -832,6 +850,7 @@ fn AnimEditor() -> impl IntoView {
         ctx_value.read(|ed| ed.anim_frame)
     };
     let loop_now = ctx.read(|ed| ed.anim_loop);
+    let onion_now = ctx.read(|ed| ed.view.onion);
     let speed_index = (ctx.read(|ed| ed.anim_speed) * 100.0).round() as i32;
     let fps_now = ctx.read(|ed| ed.anim.as_ref().map(|a| a.fps.round() as i32).unwrap_or(10));
     let frames_now = ctx.read(|ed| ed.anim_len() as i32);
@@ -977,6 +996,7 @@ fn AnimEditor() -> impl IntoView {
         let ctx_variants = ctx_obj_ctrl.clone();
         let ctx_key = ctx_obj_ctrl.clone();
         let ctx_remove_key = ctx_obj_ctrl.clone();
+        let ctx_vary = ctx_obj_ctrl.clone();
 
         view! {
             <div class="panel-section">
@@ -1057,6 +1077,24 @@ fn AnimEditor() -> impl IntoView {
                         });
                     }>{icon("trash")}" Quitar key"</button>
                 </div>
+                <button
+                    class="btn small full"
+                    title="Genera una variación aleatoria de la animación de glifos"
+                    on:click=move |_| {
+                        ctx_vary.with(|ed| {
+                            ed.anim_record("Variar glifos");
+                            if let Some(o) = ed.anim.as_mut().and_then(|a| a.objects.get_mut(index)) {
+                                o.glyph.seed = (js_sys::Math::random() * 1_000_000.0) as u32;
+                                o.glyph.speed = 0.4 + (js_sys::Math::random() as f32) * 1.8;
+                            }
+                            let frame = ed.anim_frame;
+                            ed.apply_anim_frame(frame);
+                        });
+                    }
+                >
+                    {icon("sparkles")}
+                    <span>"Variar esta animación"</span>
+                </button>
                 <div class="section-note">
                     "Cambia X/Y en distintos fotogramas para animar el movimiento. El giro rota los glifos 90° por paso."
                 </div>
@@ -1089,6 +1127,8 @@ fn AnimEditor() -> impl IntoView {
 
     let ctx_gif = ctx.clone();
     let ctx_webm = ctx.clone();
+    let ctx_export_state = ctx.clone();
+    let ctx_export_state2 = ctx.clone();
     let ctx_from_sel = ctx.clone();
     let ctx_dup = ctx.clone();
     let ctx_del = ctx.clone();
@@ -1097,13 +1137,13 @@ fn AnimEditor() -> impl IntoView {
         <div class="panel-section">
             <div class="section-head"><span>"Reproducción"</span></div>
             <div class="export-grid">
-                <button class="btn small" on:click=move |_| actions::exec(&ctx_toggle, Command::AnimPlayPause)>
+                <button class="btn small" title="Reproducir o pausar" on:click=move |_| actions::exec(&ctx_toggle, Command::AnimPlayPause)>
                     {move || {
                         let _ = ver.get();
                         if ctx_label.read(|ed| ed.anim_playing) { icon("pause") } else { icon("play") }
                     }}
                 </button>
-                <button class="btn small" on:click=move |_| actions::exec(&ctx_stop, Command::AnimStop)>
+                <button class="btn small" title="Detener y volver al fotograma 0" on:click=move |_| actions::exec(&ctx_stop, Command::AnimStop)>
                     {icon("stop")}
                 </button>
             </div>
@@ -1140,6 +1180,7 @@ fn AnimEditor() -> impl IntoView {
                 })}
             </div>
             {check_box(&ctx, "Bucle", loop_now, |ed, v| ed.anim_loop = v)}
+            {check_box(&ctx, "Onion skin", onion_now, |ed, v| ed.view.onion = v)}
             {select_field(
                 &ctx,
                 "Velocidad",
@@ -1164,6 +1205,7 @@ fn AnimEditor() -> impl IntoView {
                     {icon("trash")}" Borrar"</button>
             </div>
             {object_controls}
+            <AnimTimeline/>
         </div>
 
         <div class="panel-section">
@@ -1176,11 +1218,27 @@ fn AnimEditor() -> impl IntoView {
 
         <div class="panel-section">
             <div class="section-head"><span>"Exportar"</span></div>
-            <button class="btn primary full" on:click=move |_| actions::exec(&ctx_gif, Command::AnimExportGif)>
+            <button
+                class="btn primary full"
+                prop:disabled=move || {
+                    let _ = ver.get();
+                    ctx_export_state.read(|ed| ed.anim.as_ref().is_none_or(|a| a.objects.is_empty()))
+                }
+                title="Exporta todos los fotogramas como GIF animado"
+                on:click=move |_| actions::exec(&ctx_gif, Command::AnimExportGif)
+            >
                 {icon("download")}
                 <span>"GIF animado"</span>
             </button>
-            <button class="btn full" on:click=move |_| actions::exec(&ctx_webm, Command::AnimExportWebm)>
+            <button
+                class="btn full"
+                prop:disabled=move || {
+                    let _ = ver.get();
+                    ctx_export_state2.read(|ed| ed.anim.as_ref().is_none_or(|a| a.objects.is_empty()))
+                }
+                title="Graba la animación en WebM (tiempo real, sin ffmpeg)"
+                on:click=move |_| actions::exec(&ctx_webm, Command::AnimExportWebm)
+            >
                 {icon("film")}
                 <span>"Vídeo WebM"</span>
             </button>
@@ -1189,4 +1247,111 @@ fn AnimEditor() -> impl IntoView {
             </div>
         </div>
     }
+}
+
+#[component]
+fn AnimTimeline() -> impl IntoView {
+    let ctx = use_context::<Ctx>().expect("ctx");
+    let ver = ctx.ver;
+    let ctx_data = ctx.clone();
+    let body = move || {
+        let _ = ver.get();
+        let Some(index) = ctx_data.read(|ed| ed.anim_sel_obj) else {
+            return ().into_view();
+        };
+        let data = ctx_data.read(|ed| {
+            ed.anim
+                .as_ref()
+                .and_then(|a| a.objects.get(index))
+                .map(|o| {
+                    (
+                        o.name.clone(),
+                        o.keys.iter().map(|k| k.frame).collect::<Vec<_>>(),
+                        ed.anim_len(),
+                        ed.anim_frame,
+                    )
+                })
+        });
+        let Some((name, keys, len, current)) = data else {
+            return ().into_view();
+        };
+        let last = len.saturating_sub(1);
+        let span = last.max(1) as f32;
+        let mid = last / 2;
+        let ctx_seek = ctx_data.clone();
+        let ctx_keys = ctx_data.clone();
+        let keys_view = keys
+            .iter()
+            .enumerate()
+            .map(|(key_index, frame)| {
+                let percent = (*frame as f32 / span * 100.0).clamp(0.0, 100.0);
+                let ctx_drag = ctx_keys.clone();
+                view! {
+                    <button
+                        class="tl-key"
+                        class:current=*frame == current
+                        style=format!("left:calc({percent}% - 5px)")
+                        title=format!("Keyframe {frame} · arrastra para mover")
+                        on:pointerdown=move |ev| {
+                            ev.prevent_default();
+                            ev.stop_propagation();
+                            let rect = web_sys::window()
+                                .and_then(|window| window.document())
+                                .and_then(|document| document.query_selector(".tl-track").ok().flatten())
+                                .map(|element| element.get_bounding_client_rect());
+                            if let Some(rect) = rect {
+                                ctx_drag.with(|ed| {
+                                    ed.start_timeline_drag(
+                                        index,
+                                        key_index,
+                                        rect.left() as f32,
+                                        rect.width() as f32,
+                                    );
+                                });
+                            }
+                        }
+                    />
+                }
+            })
+            .collect_view();
+        let playhead = current as f32 / span * 100.0;
+        view! {
+            <div class="section-head">
+                <span>"Timeline"</span>
+                <span class="section-badge">{name}</span>
+            </div>
+            <div class="tl-ticks">
+                <span>"0"</span>
+                <span>{mid.to_string()}</span>
+                <span>{last.to_string()}</span>
+            </div>
+            <div
+                class="tl-track"
+                title="Clic para ir a un fotograma"
+                on:pointerdown=move |ev| {
+                    if let Some(element) =
+                        ev.current_target().and_then(|target| target.dyn_into::<web_sys::Element>().ok())
+                    {
+                        let rect = element.get_bounding_client_rect();
+                        ctx_seek.with(|ed| {
+                            ed.seek_timeline(
+                                ev.client_x() as f32,
+                                rect.left() as f32,
+                                rect.width() as f32,
+                            );
+                        });
+                    }
+                }
+            >
+                <div class="tl-line"></div>
+                {keys_view}
+                <div class="tl-playhead" style=format!("left:{playhead}%")></div>
+            </div>
+            <div class="section-note">
+                "Arrastra los diamantes para mover keyframes. Clic en la pista para saltar de fotograma."
+            </div>
+        }
+        .into_view()
+    };
+    view! { <div class="timeline-block">{body}</div> }
 }

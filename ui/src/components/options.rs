@@ -95,14 +95,14 @@ pub fn OptionsBar() -> impl IntoView {
                     set_select_mode,
                 )}
                 {slider(&ctx_body, "Suavizar", opts.feather as i32, 0, 6, |ed, v| ed.opts.feather = v as u32)}
-                <button class="opt-btn" on:click={
+                <button class="opt-btn" title="Seleccionar todo" on:click={
                     let ctx = ctx_body.clone();
                     move |_| actions::exec(&ctx, Command::SelectAll)
-                }>"Todo"</button>
-                <button class="opt-btn" on:click={
+                }>{icon("check")}<span>"Todo"</span></button>
+                <button class="opt-btn" title="Quitar la selección" on:click={
                     let ctx = ctx_body.clone();
                     move |_| actions::exec(&ctx, Command::Deselect)
-                }>"Nada"</button>
+                }>{icon("close")}<span>"Nada"</span></button>
             }.into_view(),
             Tool::Wand | Tool::Object => view! {
                 {select_field(
@@ -130,18 +130,18 @@ pub fn OptionsBar() -> impl IntoView {
                 <span class="opt-hint">"Arrastra para desplazar la vista. También con la rueda del ratón."</span>
             }.into_view(),
             Tool::Zoom => view! {
-                <button class="opt-btn" on:click={
+                <button class="opt-btn" title="Acercar (Ctrl +)" on:click={
                     let ctx = ctx_body.clone();
                     move |_| actions::exec(&ctx, Command::ZoomIn)
-                }>"Acercar"</button>
-                <button class="opt-btn" on:click={
+                }>{icon("zoom-in")}<span>"Acercar"</span></button>
+                <button class="opt-btn" title="Alejar (Ctrl -)" on:click={
                     let ctx = ctx_body.clone();
                     move |_| actions::exec(&ctx, Command::ZoomOut)
-                }>"Alejar"</button>
-                <button class="opt-btn" on:click={
+                }>{icon("zoom-out")}<span>"Alejar"</span></button>
+                <button class="opt-btn" title="Ajustar a la ventana (Ctrl 0)" on:click={
                     let ctx = ctx_body.clone();
                     move |_| actions::exec(&ctx, Command::Fit)
-                }>"Ajustar"</button>
+                }>{icon("fit")}<span>"Ajustar"</span></button>
                 <span class="opt-hint">"Clic en el lienzo para acercar; Alt+clic para alejar."</span>
             }.into_view(),
         };
@@ -174,19 +174,19 @@ pub fn OptionsBar() -> impl IntoView {
             {body}
             <div class="options-fill"></div>
             <div class="zoom-cluster">
-                <button class="zoom-btn" title="Alejar" on:click={
+                <button class="zoom-btn" title="Alejar (Ctrl -)" on:click={
                     let ctx = ctx.clone();
                     move |_| actions::exec(&ctx, Command::ZoomOut)
-                }>"−"</button>
+                }>{icon("zoom-out")}</button>
                 <span class="zoom-value">{zoom_label}</span>
-                <button class="zoom-btn" title="Acercar" on:click={
+                <button class="zoom-btn" title="Acercar (Ctrl +)" on:click={
                     let ctx = ctx.clone();
                     move |_| actions::exec(&ctx, Command::ZoomIn)
-                }>"+"</button>
-                <button class="zoom-btn wide" title="Ajustar a ventana" on:click={
+                }>{icon("zoom-in")}</button>
+                <button class="zoom-btn" title="Ajustar a ventana (Ctrl 0)" on:click={
                     let ctx = ctx.clone();
                     move |_| actions::exec(&ctx, Command::Fit)
-                }>"Ajustar"</button>
+                }>{icon("fit")}</button>
                 <button
                     class="zoom-btn"
                     class:on=move || {

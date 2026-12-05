@@ -27,8 +27,16 @@ pub fn StatusBar() -> impl IntoView {
                 ed.view.zoom,
                 ed.view.show_grid,
                 ed.opts.fg,
-                ed.history.can_undo(),
-                ed.history.can_redo(),
+                if ed.anim.is_some() {
+                    !ed.anim_history.is_empty()
+                } else {
+                    ed.history.can_undo()
+                },
+                if ed.anim.is_some() {
+                    !ed.anim_future.is_empty()
+                } else {
+                    ed.history.can_redo()
+                },
             )
         });
         let fg_hex = engine::hex(fg);

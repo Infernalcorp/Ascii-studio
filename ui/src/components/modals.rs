@@ -408,15 +408,15 @@ fn AboutModal() -> impl IntoView {
     let body = view! {
         <div class="about">
             <pre class="about-logo">{crate::icons::logo_ascii()}</pre>
-            <div class="about-version">"Versión 3.0.0 · edición profesional"</div>
+            <div class="about-version">{format!("Versión {} · edición Forge", env!("CARGO_PKG_VERSION"))}</div>
             <p class="about-text">
-                "ASCII Studio convierte imagen en arte ASCII editable celda a celda. El motor rasteriza cada glifo con la fuente real, mide su tinta y elige la forma que mejor encaja con la imagen."
+                "ASCII Studio convierte imagen y vídeo en arte ASCII editable celda a celda, y compone animaciones con glifos que rotan y se mezclan. El motor rasteriza cada glifo con la fuente real, mide su tinta y elige la forma que mejor encaja."
             </p>
             <div class="about-grid">
                 <div><span class="about-key">"Motor"</span><span>"Rust + WebAssembly"</span></div>
                 <div><span class="about-key">"Interfaz"</span><span>"Leptos CSR + Canvas2D"</span></div>
                 <div><span class="about-key">"Fuente"</span><span>"JetBrains Mono"</span></div>
-                <div><span class="about-key">"Formatos"</span><span>"PNG · SVG · HTML · ANSI · TXT"</span></div>
+                <div><span class="about-key">"Formatos"</span><span>"PNG · SVG · HTML · ANSI · TXT · GIF · WebM"</span></div>
             </div>
             <p class="about-foot">"Parte de la suite Infernal Studio. Hecho para durar."</p>
         </div>

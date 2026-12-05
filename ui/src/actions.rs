@@ -37,6 +37,7 @@ pub enum Command {
     AnimDeleteObject,
     AnimDuplicateObject,
     AnimRemoveKey,
+    ToggleOnion,
     Nudge(i32, i32),
     ImportSettings,
     Reconvert,
@@ -270,6 +271,19 @@ pub fn exec(ctx: &Ctx, cmd: Command) {
                     };
                 });
             }
+        }
+        Command::ToggleOnion => {
+            ctx.with(|ed| {
+                ed.view.onion = !ed.view.onion;
+                ed.status = format!(
+                    "Onion skin {}",
+                    if ed.view.onion {
+                        "activado"
+                    } else {
+                        "desactivado"
+                    }
+                );
+            });
         }
         Command::Nudge(dx, dy) => {
             ctx.ed.borrow_mut().nudge(dx, dy);

@@ -1,8 +1,8 @@
 [package]
 name = "ascii-studio-ui"
-version = "3.2.0"
+version = "3.3.0"
 edition = "2021"
-description = "ASCII Studio 3.2 — editor de arte ASCII para imagen, vídeo y animación"
+description = "ASCII Studio 3.3 — editor de arte ASCII para imagen, vídeo y animación"
 
 [dependencies]
 leptos = { version = "0.6", features = ["csr"] }
@@ -60,6 +60,7 @@ features = [
   "ProgressEvent",
   "ResizeObserver",
   "ResizeObserverEntry",
+  "Storage",
   "TextMetrics",
   "Url",
   "WheelEvent",

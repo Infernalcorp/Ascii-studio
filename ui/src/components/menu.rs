@@ -264,6 +264,9 @@ pub fn MenuBar() -> impl IntoView {
             "",
             Command::AnimRemoveKey,
         ),
+        check_item(&ctx_anim, "Onion skin", "", Command::ToggleOnion, |ed| {
+            ed.view.onion
+        }),
         sep(),
         item(
             &ctx_anim,
@@ -342,7 +345,7 @@ pub fn MenuBar() -> impl IntoView {
             <div class="brand">
                 <span class="brand-mark">{icon("sparkles")}</span>
                 <span class="brand-name">"ASCII STUDIO"</span>
-                <span class="brand-ver">"3.2"</span>
+                <span class="brand-ver">{concat!(env!("CARGO_PKG_VERSION_MAJOR"), ".", env!("CARGO_PKG_VERSION_MINOR"))}</span>
             </div>
             <nav class="menus">
                 {menu_files}

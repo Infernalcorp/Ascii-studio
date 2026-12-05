@@ -114,6 +114,7 @@ pub struct ViewState {
     pub show_ants: bool,
     pub checker: bool,
     pub show_border: bool,
+    pub onion: bool,
 }
 
 impl Default for ViewState {
@@ -127,8 +128,36 @@ impl Default for ViewState {
             show_ants: true,
             checker: false,
             show_border: true,
+            onion: false,
         }
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ToolboxState {
+    pub floating: bool,
+    pub x: f32,
+    pub y: f32,
+    pub expanded: bool,
+}
+
+impl Default for ToolboxState {
+    fn default() -> Self {
+        Self {
+            floating: false,
+            x: 72.0,
+            y: 132.0,
+            expanded: false,
+        }
+    }
+}
+
+pub struct TimelineDrag {
+    pub object: usize,
+    pub key: usize,
+    pub left: f32,
+    pub width: f32,
+    pub frame: usize,
 }
 
 pub struct Editor {
@@ -136,6 +165,12 @@ pub struct Editor {
     pub selection: Selection,
     pub history: History,
     pub tool: Tool,
+    pub tool_order: Vec<Tool>,
+    pub toolbox: ToolboxState,
+    pub toolbox_drag: Option<(f32, f32)>,
+    pub timeline_drag: Option<TimelineDrag>,
+    pub anim_history: Vec<(String, AnimDoc)>,
+    pub anim_future: Vec<(String, AnimDoc)>,
     pub opts: ToolOptions,
     pub view: ViewState,
     pub glyphs: GlyphSet,
@@ -181,6 +216,12 @@ impl Editor {
             selection: Selection::new(120, 70),
             history: History::new(),
             tool: Tool::Pencil,
+            tool_order: Tool::ALL.to_vec(),
+            toolbox: ToolboxState::default(),
+            toolbox_drag: None,
+            timeline_drag: None,
+            anim_history: Vec::new(),
+            anim_future: Vec::new(),
             opts: ToolOptions::default(),
             view: ViewState::default(),
             glyphs,
@@ -217,7 +258,110 @@ impl Editor {
             anim_assets: crate::anim::builtin_assets(),
         };
         ed.seed_welcome();
+        ed.load_prefs();
         ed
+    }
+
+    fn storage() -> Option<web_sys::Storage> {
+        web_sys::window()?.local_storage().ok().flatten()
+    }
+
+    /// Recupera la posición de la caja de herramientas y el orden de iconos.
+    fn load_prefs(&mut self) {
+        let Some(storage) = Self::storage() else {
+            return;
+        };
+        if let Some(raw) = storage.get_item("ascii.toolbox").ok().flatten() {
+            let parts: Vec<&str> = raw.split(',').collect();
+            if parts.len() == 4 {
+                if let (Ok(floating), Ok(x), Ok(y), Ok(expanded)) = (
+                    parts[0].parse::<bool>(),
+                    parts[1].parse::<f32>(),
+                    parts[2].parse::<f32>(),
+                    parts[3].parse::<bool>(),
+                ) {
+                    self.toolbox = ToolboxState {
+                        floating,
+                        x,
+                        y,
+                        expanded,
+                    };
+                }
+            }
+            if let Some(window) = web_sys::window() {
+                let w = window
+                    .inner_width()
+                    .ok()
+                    .and_then(|v| v.as_f64())
+                    .unwrap_or(1200.0) as f32;
+                let h = window
+                    .inner_height()
+                    .ok()
+                    .and_then(|v| v.as_f64())
+                    .unwrap_or(800.0) as f32;
+                self.toolbox.x = self.toolbox.x.clamp(0.0, (w - 60.0).max(0.0));
+                self.toolbox.y = self.toolbox.y.clamp(0.0, (h - 80.0).max(0.0));
+            }
+        }
+        if let Some(raw) = storage.get_item("ascii.toolorder").ok().flatten() {
+            let indices: Vec<usize> = raw
+                .split(',')
+                .filter_map(|part| part.trim().parse::<usize>().ok())
+                .collect();
+            let mut order: Vec<Tool> = indices
+                .into_iter()
+                .filter_map(|index| Tool::ALL.get(index).copied())
+                .collect();
+            for tool in Tool::ALL {
+                if !order.contains(&tool) {
+                    order.push(tool);
+                }
+            }
+            if order.len() == Tool::ALL.len() {
+                self.tool_order = order;
+            }
+        }
+    }
+
+    pub fn persist_toolbox(&self) {
+        let Some(storage) = Self::storage() else {
+            return;
+        };
+        let state = format!(
+            "{},{},{},{}",
+            self.toolbox.floating, self.toolbox.x, self.toolbox.y, self.toolbox.expanded
+        );
+        let _ = storage.set_item("ascii.toolbox", &state);
+        let order: Vec<String> = self
+            .tool_order
+            .iter()
+            .map(|tool| {
+                Tool::ALL
+                    .iter()
+                    .position(|candidate| candidate == tool)
+                    .unwrap_or(0)
+                    .to_string()
+            })
+            .collect();
+        let _ = storage.set_item("ascii.toolorder", &order.join(","));
+    }
+
+    pub fn reorder_tool(&mut self, from: usize, to: usize) {
+        if from >= self.tool_order.len() || to >= self.tool_order.len() || from == to {
+            return;
+        }
+        let tool = self.tool_order.remove(from);
+        self.tool_order.insert(to, tool);
+        self.persist_toolbox();
+        self.status = "Herramientas reordenadas".into();
+    }
+
+    /// Arranca el arrastre de la caja de herramientas desde un punto de pantalla.
+    /// `left`/`top` son la posición real actual del panel (acoplado o flotante).
+    pub fn start_toolbox_drag(&mut self, pointer: (f32, f32), left: f32, top: f32) {
+        self.toolbox.x = left;
+        self.toolbox.y = top;
+        self.toolbox_drag = Some((pointer.0 - left, pointer.1 - top));
     }
 
     pub fn seed_welcome(&mut self) {
@@ -259,6 +403,9 @@ impl Editor {
     }
 
     pub fn undo(&mut self) -> bool {
+        if self.anim.is_some() {
+            return self.anim_undo();
+        }
         if let Some(label) = self.history.undo(&mut self.doc, &mut self.selection) {
             self.status = format!("Deshecho: {label}");
             true
@@ -269,6 +416,9 @@ impl Editor {
     }
 
     pub fn redo(&mut self) -> bool {
+        if self.anim.is_some() {
+            return self.anim_redo();
+        }
         if let Some(label) = self.history.redo(&mut self.doc, &mut self.selection) {
             self.status = format!("Rehecho: {label}");
             true
@@ -276,6 +426,47 @@ impl Editor {
             self.status = "No hay nada que rehacer".into();
             false
         }
+    }
+
+    pub fn anim_record(&mut self, label: &str) {
+        let Some(anim) = self.anim.as_ref() else {
+            return;
+        };
+        self.anim_history.push((label.to_string(), anim.clone()));
+        if self.anim_history.len() > 24 {
+            self.anim_history.remove(0);
+        }
+        self.anim_future.clear();
+    }
+
+    fn anim_undo(&mut self) -> bool {
+        let Some((label, previous)) = self.anim_history.pop() else {
+            self.status = "No hay nada que deshacer en la animación".into();
+            return false;
+        };
+        if let Some(current) = self.anim.take() {
+            self.anim_future.push((label.clone(), current));
+        }
+        self.anim = Some(previous);
+        let frame = self.anim_frame.min(self.anim_len().saturating_sub(1));
+        self.apply_anim_frame(frame);
+        self.status = format!("Deshecho: {label}");
+        true
+    }
+
+    fn anim_redo(&mut self) -> bool {
+        let Some((label, next)) = self.anim_future.pop() else {
+            self.status = "No hay nada que rehacer en la animación".into();
+            return false;
+        };
+        if let Some(current) = self.anim.take() {
+            self.anim_history.push((label.clone(), current));
+        }
+        self.anim = Some(next);
+        let frame = self.anim_frame.min(self.anim_len().saturating_sub(1));
+        self.apply_anim_frame(frame);
+        self.status = format!("Rehecho: {label}");
+        true
     }
 
     pub fn rebuild_glyphs(&mut self) {
@@ -566,6 +757,9 @@ impl Editor {
             layer.name = "Animación".into();
         }
         self.history = History::new();
+        self.anim_history.clear();
+        self.anim_future.clear();
+        self.timeline_drag = None;
         self.selection.reset(cols, rows);
         self.show_welcome = false;
         self.modal = Modal::None;
@@ -728,8 +922,12 @@ impl Editor {
             .get(index)
             .cloned()
             .ok_or("Asset desconocido")?;
+        if self.anim.is_none() {
+            self.anim_start();
+        }
         self.ensure_anim();
         self.sync_anim_doc();
+        self.anim_record("Añadir asset");
         let mut object = AnimObject::new(0, asset.name.clone(), asset.art.clone());
         object.glyph = asset.glyph.clone();
         object.drift = asset.drift;
@@ -826,8 +1024,7 @@ impl Editor {
         }
 
         self.ensure_anim();
-        self.history
-            .record("Objeto desde selección", &self.doc, &self.selection);
+        self.anim_record("Objeto desde selección");
         let frame = self.anim_frame;
         let name = format!(
             "Objeto {}",
@@ -869,8 +1066,7 @@ impl Editor {
         }
         let variants = self.anim_selection_glyphs();
         self.ensure_anim();
-        self.history
-            .record("Imagen como objeto", &self.doc, &self.selection);
+        self.anim_record("Imagen como objeto");
         let frame = self.anim_frame;
         let mut object = AnimObject::new(0, "Imagen base", art);
         object.glyph.variants = if variants.is_empty() {
@@ -887,6 +1083,12 @@ impl Editor {
     }
 
     pub fn anim_modify_key(&mut self, index: usize, f: impl FnOnce(&mut Key)) {
+        self.anim_record("Editar objeto");
+        self.anim_modify_key_live(index, f);
+    }
+
+    /// Igual que `anim_modify_key` pero sin crear un paso de historial (drag).
+    pub fn anim_modify_key_live(&mut self, index: usize, f: impl FnOnce(&mut Key)) {
         let frame = self.anim_frame;
         let Some(anim) = self.anim.as_mut() else {
             return;
@@ -909,6 +1111,7 @@ impl Editor {
     }
 
     pub fn anim_remove_key(&mut self, index: usize) -> bool {
+        self.anim_record("Quitar keyframe");
         let frame = self.anim_frame;
         let removed = self
             .anim
@@ -923,12 +1126,13 @@ impl Editor {
     }
 
     pub fn anim_delete_object(&mut self, index: usize) {
+        if self.anim.as_ref().is_none_or(|a| index >= a.objects.len()) {
+            return;
+        }
+        self.anim_record("Eliminar objeto");
         let Some(anim) = self.anim.as_mut() else {
             return;
         };
-        if index >= anim.objects.len() {
-            return;
-        }
         anim.objects.remove(index);
         if self.anim_sel_obj == Some(index) {
             self.anim_sel_obj = None;
@@ -943,6 +1147,15 @@ impl Editor {
     }
 
     pub fn anim_duplicate_object(&mut self, index: usize) {
+        if self
+            .anim
+            .as_ref()
+            .and_then(|a| a.objects.get(index))
+            .is_none()
+        {
+            return;
+        }
+        self.anim_record("Duplicar objeto");
         let Some(anim) = self.anim.as_mut() else {
             return;
         };
@@ -979,13 +1192,84 @@ impl Editor {
         if target < 0 || target as usize >= anim.objects.len() {
             return;
         }
+        self.anim_record("Reordenar objeto");
+        let Some(anim) = self.anim.as_mut() else {
+            return;
+        };
         anim.objects.swap(index, target as usize);
         self.anim_sel_obj = Some(target as usize);
         let frame = self.anim_frame;
         self.apply_anim_frame(frame);
     }
 
-    /// Desplaza la selección (o la capa entera) `dx,dy` celdas.
+    /// Empieza a arrastrar un keyframe en la línea de tiempo.
+    pub fn start_timeline_drag(&mut self, object: usize, key: usize, left: f32, width: f32) {
+        self.timeline_drag = Some(TimelineDrag {
+            object,
+            key,
+            left,
+            width,
+            frame: self.anim_frame,
+        });
+        self.anim_record("Mover keyframe");
+        self.status = "Arrastrando keyframe".into();
+    }
+
+    pub fn drag_timeline_to(&mut self, pointer_x: f32) {
+        let Some((object, key, left, width)) = self
+            .timeline_drag
+            .as_ref()
+            .map(|drag| (drag.object, drag.key, drag.left, drag.width))
+        else {
+            return;
+        };
+        let len = self.anim_len();
+        if len <= 1 {
+            return;
+        }
+        let ratio = ((pointer_x - left) / width.max(1.0)).clamp(0.0, 1.0);
+        let frame = (ratio * (len - 1) as f32).round() as usize;
+        if let Some(drag) = self.timeline_drag.as_mut() {
+            drag.frame = frame;
+        }
+        if let Some(target) = self.anim.as_mut().and_then(|a| a.objects.get_mut(object)) {
+            if let Some(slot) = target.keys.get_mut(key) {
+                slot.frame = frame;
+            }
+        }
+        let current = self.anim_frame;
+        self.apply_anim_frame(current);
+    }
+
+    pub fn end_timeline_drag(&mut self) {
+        let Some(drag) = self.timeline_drag.take() else {
+            return;
+        };
+        if let Some(object) = self
+            .anim
+            .as_mut()
+            .and_then(|a| a.objects.get_mut(drag.object))
+        {
+            object.keys.sort_by_key(|key| key.frame);
+        }
+        let current = self.anim_frame;
+        self.apply_anim_frame(current);
+        self.status = format!("Keyframe en el fotograma {}", drag.frame);
+        self.anim_future.clear();
+    }
+
+    /// Clic en la pista: salta al fotograma indicado.
+    pub fn seek_timeline(&mut self, pointer_x: f32, left: f32, width: f32) {
+        let len = self.anim_len();
+        if len == 0 {
+            return;
+        }
+        let ratio = ((pointer_x - left) / width.max(1.0)).clamp(0.0, 1.0);
+        let frame = (ratio * (len.saturating_sub(1)) as f32).round() as usize;
+        self.pause_anim();
+        self.apply_anim_frame(frame);
+    }
+
     ///
     /// `snapshot` es siempre el estado previo al arrastre, así que la operación
     /// es idempotente: repetirla en cada evento de puntero no acumula copias.
@@ -1055,6 +1339,8 @@ impl Editor {
                     return;
                 }
             }
+            self.status = "Selecciona un objeto para moverlo con las flechas".into();
+            return;
         }
         let snapshot = self
             .doc
@@ -1266,9 +1552,21 @@ impl Editor {
 
     pub fn resize_canvas(&mut self, width: usize, height: usize) {
         self.record("Tamaño del lienzo");
+        let width = width.max(4);
+        let height = height.max(4);
         self.doc.resize(width, height);
+        if let Some(anim) = self.anim.as_mut() {
+            anim.cols = width;
+            anim.rows = height;
+        }
         self.selection.reset(self.doc.width, self.doc.height);
-        self.status = format!("Lienzo: {}x{} celdas", self.doc.width, self.doc.height);
+        if self.anim.is_some() {
+            let frame = self.anim_frame.min(self.anim_len().saturating_sub(1));
+            self.apply_anim_frame(frame);
+            self.status = format!("Animación: {width}x{height} celdas");
+        } else {
+            self.status = format!("Lienzo: {}x{} celdas", self.doc.width, self.doc.height);
+        }
     }
 
     pub fn selection_summary(&self) -> String {
