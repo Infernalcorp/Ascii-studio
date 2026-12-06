@@ -14,7 +14,7 @@ on:
       version:
         description: "Versión X.Y.Z"
         required: true
-        default: "3.5.0"
+        default: "3.6.0"
 
 permissions:
   contents: write
@@ -97,6 +97,13 @@ jobs:
             calibrado, capas, selección por objeto, animación por objetos con
             glifos que rotan y se mezclan, assets integrados y exportación a PNG,
             TXT, SVG, HTML, ANSI, GIF y WebM.
+
+            ### Novedades de la 3.6 «Video Lab · transformaciones»
+
+            - **Keyframes de transformación por clip**: X/Y, escala no uniforme,
+              rotación, shear y alfa con interpolación y marcadores en el timeline.
+            - Panel Transformación en vivo; squash/inclinación aplicados al ASCII.
+            - Seek clicando en la regla y campos numéricos legibles.
 
             ### Novedades de la 3.5 «Video Lab · timeline»
 

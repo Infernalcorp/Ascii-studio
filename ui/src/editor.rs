@@ -14,6 +14,7 @@ use crate::engine::{
     PALETTES,
 };
 use crate::model::{Blend, Cell, Doc, History, Rgb, Selection, BLACK, WHITE};
+use crate::scene::{self, Transform};
 use crate::tools::{Tool, ToolOptions};
 use crate::video::VideoClip;
 use crate::video_edit::Timeline;
@@ -753,34 +754,42 @@ impl Editor {
             .timeline
             .as_ref()
             .and_then(|timeline| timeline.source_frame(position));
-        match source.and_then(|index| clip.frames.get(index)) {
-            Some(cells) => Some((cells.clone(), cols, rows)),
-            None => Some((vec![Cell::default(); cols * rows], cols, rows)),
+        let cells = match source.and_then(|index| clip.frames.get(index)) {
+            Some(cells) => cells.clone(),
+            None => vec![Cell::default(); cols * rows],
+        };
+        if let Some(timeline) = self.timeline.as_ref() {
+            if let Some(index) = timeline.clip_index_at(position) {
+                if let Some(clip) = timeline.clips.get(index) {
+                    let relative = position - clip.start;
+                    let transform = clip.transform_at(relative);
+                    if !transform.is_identity() {
+                        let transformed = scene::transform_cells(&cells, cols, rows, &transform);
+                        return Some((transformed, cols, rows));
+                    }
+                }
+            }
         }
+        Some((cells, cols, rows))
     }
 
     /// Copia la composición del timeline en `index` al documento activo.
     pub fn apply_video_frame(&mut self, index: usize) {
-        let Some(clip) = self.video.as_ref() else {
-            return;
-        };
-        if clip.frames.is_empty() {
+        if self.video.is_none() {
             return;
         }
-        let (cols, rows) = (clip.cols, clip.rows);
         let len = self.video_len();
+        if len == 0 {
+            return;
+        }
         let index = index.min(len.saturating_sub(1));
+        let Some((cells, cols, rows)) = self.video_cells_at(index) else {
+            return;
+        };
         if self.doc.width != cols || self.doc.height != rows {
             self.doc.resize(cols, rows);
             self.selection.reset(cols, rows);
         }
-        let cells = self
-            .timeline
-            .as_ref()
-            .and_then(|timeline| timeline.source_frame(index))
-            .and_then(|source| clip.frames.get(source))
-            .cloned()
-            .unwrap_or_else(|| vec![Cell::default(); cols * rows]);
         if self.doc.layers.is_empty() {
             self.doc.add_layer("Vídeo");
         }
@@ -788,6 +797,102 @@ impl Editor {
             layer.cells = cells;
         }
         self.video_frame = index;
+    }
+
+    // ---- Transformación de clips -------------------------------------
+
+    pub fn clip_relative_frame(&self, index: usize) -> Option<usize> {
+        let timeline = self.timeline.as_ref()?;
+        let clip = timeline.clips.get(index)?;
+        Some(
+            self.video_frame
+                .saturating_sub(clip.start)
+                .min(clip.length.saturating_sub(1)),
+        )
+    }
+
+    pub fn clip_transform(&self, index: usize) -> Option<Transform> {
+        let relative = self.clip_relative_frame(index)?;
+        self.timeline
+            .as_ref()?
+            .clips
+            .get(index)
+            .map(|clip| clip.transform_at(relative))
+    }
+
+    pub fn clip_has_transform_key(&self, index: usize) -> bool {
+        let Some(relative) = self.clip_relative_frame(index) else {
+            return false;
+        };
+        self.timeline
+            .as_ref()
+            .and_then(|timeline| timeline.clips.get(index))
+            .map(|clip| clip.has_transform_key(relative))
+            .unwrap_or(false)
+    }
+
+    pub fn clip_transform_key_count(&self, index: usize) -> usize {
+        self.timeline
+            .as_ref()
+            .and_then(|timeline| timeline.clips.get(index))
+            .map(|clip| clip.transform.len())
+            .unwrap_or(0)
+    }
+
+    pub fn clip_set_transform(&mut self, index: usize, f: impl FnOnce(&mut Transform)) {
+        let Some(relative) = self.clip_relative_frame(index) else {
+            return;
+        };
+        let Some(mut transform) = self.clip_transform(index) else {
+            return;
+        };
+        f(&mut transform);
+        if let Some(clip) = self
+            .timeline
+            .as_mut()
+            .and_then(|timeline| timeline.clips.get_mut(index))
+        {
+            clip.set_transform_key(relative, transform);
+        }
+        let frame = self.video_frame;
+        self.apply_video_frame(frame);
+        self.status = format!("Transformación · frame {relative}");
+    }
+
+    pub fn clip_add_transform_key(&mut self, index: usize) {
+        let Some(relative) = self.clip_relative_frame(index) else {
+            return;
+        };
+        let Some(transform) = self.clip_transform(index) else {
+            return;
+        };
+        if let Some(clip) = self
+            .timeline
+            .as_mut()
+            .and_then(|timeline| timeline.clips.get_mut(index))
+        {
+            clip.set_transform_key(relative, transform);
+        }
+        self.status = format!("Keyframe de transformación en el frame {relative}");
+    }
+
+    pub fn clip_remove_transform_key(&mut self, index: usize) {
+        let Some(relative) = self.clip_relative_frame(index) else {
+            return;
+        };
+        let removed = self
+            .timeline
+            .as_mut()
+            .and_then(|timeline| timeline.clips.get_mut(index))
+            .map(|clip| clip.remove_transform_key(relative))
+            .unwrap_or(false);
+        if removed {
+            let frame = self.video_frame;
+            self.apply_video_frame(frame);
+            self.status = "Keyframe de transformación eliminado".into();
+        } else {
+            self.status = "No hay keyframe en este fotograma".into();
+        }
     }
 
     // ---- Timeline de vídeo -------------------------------------------

@@ -4,6 +4,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::scene::{insert_key, remove_key, sample_transform, Transform, TransformKey};
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct TimelineClip {
     pub id: u64,
@@ -16,11 +18,37 @@ pub struct TimelineClip {
     pub length: usize,
     /// Fotogramas disponibles en el vídeo fuente.
     pub source_len: usize,
+    /// Keyframes de transformación relativos al inicio del clip.
+    pub transform: Vec<TransformKey>,
 }
 
 impl TimelineClip {
     pub fn end(&self) -> usize {
         self.start + self.length
+    }
+
+    pub fn transform_at(&self, relative: usize) -> Transform {
+        sample_transform(&self.transform, relative)
+    }
+
+    pub fn set_transform_key(&mut self, relative: usize, transform: Transform) {
+        insert_key(
+            &mut self.transform,
+            TransformKey {
+                frame: relative,
+                transform,
+            },
+        );
+    }
+
+    pub fn remove_transform_key(&mut self, relative: usize) -> bool {
+        remove_key(&mut self.transform, relative)
+    }
+
+    pub fn has_transform_key(&self, relative: usize) -> bool {
+        self.transform
+            .binary_search_by_key(&relative, |key| key.frame)
+            .is_ok()
     }
 }
 
@@ -42,6 +70,7 @@ impl Timeline {
                 source_in: 0,
                 length: source_len,
                 source_len,
+                transform: Vec::new(),
             }],
             next_id: 2,
             snap: true,
@@ -88,6 +117,23 @@ impl Timeline {
         right.start = position;
         right.source_in += left_len;
         right.length -= left_len;
+        // Reparte los keyframes entre las dos mitades.
+        let left_keys = self.clips[index]
+            .transform
+            .iter()
+            .filter(|key| key.frame <= left_len)
+            .copied()
+            .collect::<Vec<_>>();
+        right.transform = self.clips[index]
+            .transform
+            .iter()
+            .filter(|key| key.frame >= left_len)
+            .map(|key| TransformKey {
+                frame: key.frame - left_len,
+                transform: key.transform,
+            })
+            .collect();
+        self.clips[index].transform = left_keys;
         self.clips[index].length = left_len;
         let at = index + 1;
         self.clips.insert(at, right);

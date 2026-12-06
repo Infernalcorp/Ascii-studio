@@ -1,5 +1,23 @@
 # Changelog
 
+## 3.6.0 — «Video Lab · transformaciones»
+
+### Añadido
+
+- **Keyframes de transformación por clip**: posición X/Y, **escala no
+  uniforme**, rotación, shear y alfa, con interpolación lineal y marcadores en
+  la línea de tiempo.
+- Panel **Transformación** del clip con steppers en vivo, fijar/quitar keyframe
+  y restablecer.
+- El render, la reproducción y el **GIF** aplican la transformación de forma no
+  destructiva (squash horizontal, inclinación y rotación sobre el ASCII).
+- **Seek clicando en la regla** del timeline.
+
+### Corregido
+
+- Los campos numéricos dentro de los paneles ya no se colapsan (ancho mínimo y
+  rejilla de una columna en Transformación).
+
 ## 3.5.0 — «Video Lab · timeline»
 
 ### Añadido

@@ -590,6 +590,111 @@ fn VideoPanel() -> impl IntoView {
     let ctx_gif = ctx.clone();
     let ctx_seek = ctx.clone();
 
+    let ctx_tf = ctx.clone();
+    let transform_panel = move || {
+        let _ = ver.get();
+        let Some(index) = ctx_tf.read(|ed| ed.timeline_sel) else {
+            return view! {
+                <div class="panel-section">
+                    <div class="section-head"><span>"Transformación"</span></div>
+                    <div class="section-note">
+                        "Selecciona un clip en la línea de tiempo para animar su escala, rotación y shear."
+                    </div>
+                </div>
+            }
+            .into_view();
+        };
+        let Some((name, transform, has_key, key_count)) = ctx_tf.read(|ed| {
+            ed.clip_transform(index).map(|transform| {
+                let name = ed
+                    .timeline
+                    .as_ref()
+                    .and_then(|timeline| timeline.clips.get(index))
+                    .map(|clip| clip.name.clone())
+                    .unwrap_or_default();
+                (
+                    name,
+                    transform,
+                    ed.clip_has_transform_key(index),
+                    ed.clip_transform_key_count(index),
+                )
+            })
+        }) else {
+            return ().into_view();
+        };
+
+        let x = transform.x.round() as i32;
+        let y = transform.y.round() as i32;
+        let sx = (transform.scale_x * 100.0).round() as i32;
+        let sy = (transform.scale_y * 100.0).round() as i32;
+        let rot = transform.rot.round() as i32;
+        let shear = (transform.shear * 100.0).round() as i32;
+        let alpha = (transform.alpha * 255.0).round() as i32;
+
+        let set_x = move |ed: &mut crate::editor::Editor, v: i32| {
+            ed.clip_set_transform(index, |t| t.x = v as f32);
+        };
+        let set_y = move |ed: &mut crate::editor::Editor, v: i32| {
+            ed.clip_set_transform(index, |t| t.y = v as f32);
+        };
+        let set_sx = move |ed: &mut crate::editor::Editor, v: i32| {
+            ed.clip_set_transform(index, |t| t.scale_x = (v as f32 / 100.0).max(0.01));
+        };
+        let set_sy = move |ed: &mut crate::editor::Editor, v: i32| {
+            ed.clip_set_transform(index, |t| t.scale_y = (v as f32 / 100.0).max(0.01));
+        };
+        let set_rot = move |ed: &mut crate::editor::Editor, v: i32| {
+            ed.clip_set_transform(index, |t| t.rot = v as f32);
+        };
+        let set_shear = move |ed: &mut crate::editor::Editor, v: i32| {
+            ed.clip_set_transform(index, |t| t.shear = v as f32 / 100.0);
+        };
+        let set_alpha = move |ed: &mut crate::editor::Editor, v: i32| {
+            ed.clip_set_transform(index, |t| t.alpha = v as f32 / 255.0);
+        };
+        let ctx_key = ctx_tf.clone();
+        let ctx_remove = ctx_tf.clone();
+        let ctx_reset = ctx_tf.clone();
+
+        view! {
+            <div class="panel-section">
+                <div class="section-head">
+                    <span>"Transformación"</span>
+                    <span class="section-badge">
+                        {if has_key { format!("KEY · {key_count}") } else { format!("{key_count} keys") }}
+                    </span>
+                </div>
+                <div class="section-note">{name}</div>
+                <div class="ctl-grid tf-grid">
+                    {anim_number(&ctx_tf, "X", x, -200, 200, set_x)}
+                    {anim_number(&ctx_tf, "Y", y, -200, 200, set_y)}
+                    {anim_number(&ctx_tf, "Escala X %", sx, 5, 300, set_sx)}
+                    {anim_number(&ctx_tf, "Escala Y %", sy, 5, 300, set_sy)}
+                    {anim_number(&ctx_tf, "Rotación", rot, -180, 180, set_rot)}
+                    {anim_number(&ctx_tf, "Shear %", shear, -150, 150, set_shear)}
+                    {anim_number(&ctx_tf, "Alfa", alpha, 0, 255, set_alpha)}
+                </div>
+                <div class="export-grid">
+                    <button class="btn small" title="Fija un keyframe en el playhead" on:click=move |_| {
+                        ctx_key.with(|ed| ed.clip_add_transform_key(index));
+                    }>{icon("keyframe")}" Fijar key"</button>
+                    <button class="btn small" title="Elimina el keyframe del playhead" on:click=move |_| {
+                        ctx_remove.with(|ed| ed.clip_remove_transform_key(index));
+                    }>{icon("trash")}" Quitar key"</button>
+                </div>
+                <button class="btn small full" on:click=move |_| {
+                    ctx_reset.with(|ed| {
+                        ed.clip_set_transform(index, |t| *t = crate::scene::Transform::default());
+                    });
+                }>"Restablecer transformación"</button>
+                <div class="section-note">
+                    "Mueve el playhead y cambia los valores para animar. Escala X al 20% aplasta el clip; shear inclina."
+                </div>
+            </div>
+        }
+        .into_view()
+    };
+
     view! {
         <div class="panel-content">
             <div class="panel-section">
@@ -649,6 +754,7 @@ fn VideoPanel() -> impl IntoView {
                     |ed, v| ed.video_speed = v as f32 / 100.0,
                 )}
             </div>
+            {transform_panel}
             <div class="panel-section">
                 <div class="section-head"><span>"Exportar"</span></div>
                 <button class="btn primary full" on:click=move |_| actions::exec(&ctx_gif, Command::VideoExportGif)>

@@ -18,6 +18,7 @@ mod icons;
 mod io;
 mod model;
 mod render;
+mod scene;
 mod tools;
 mod video;
 mod video_edit;

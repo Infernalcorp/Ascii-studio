@@ -33,6 +33,10 @@ pub fn TimelineBar() -> impl IntoView {
                                 clip.length,
                                 clip.source_in,
                                 clip.source_len,
+                                clip.transform
+                                    .iter()
+                                    .map(|key| key.frame)
+                                    .collect::<Vec<_>>(),
                             )
                         })
                         .collect::<Vec<_>>(),
@@ -72,13 +76,25 @@ pub fn TimelineBar() -> impl IntoView {
         let clips_view = clips
             .iter()
             .enumerate()
-            .map(|(index, (name, start, length, source_in, _source_len))| {
+            .map(|(index, (name, start, length, source_in, _source_len, key_frames))| {
                 let left = *start as f32 * zoom;
                 let clip_width = (*length as f32 * zoom).max(8.0);
                 let start = *start;
                 let length = *length;
                 let source_in = *source_in;
                 let name = name.clone();
+                let markers = key_frames
+                    .iter()
+                    .map(|frame| {
+                        view! {
+                            <span
+                                class="tl-keymark"
+                                style=format!("left:{}px", *frame as f32 * zoom)
+                                title=format!("Keyframe de transformación · frame {frame}")
+                            ></span>
+                        }
+                    })
+                    .collect_view();
                 let ctx_move = ctx_clip.clone();
                 let ctx_left = ctx_clip.clone();
                 let ctx_right = ctx_clip.clone();
@@ -114,6 +130,7 @@ pub fn TimelineBar() -> impl IntoView {
                         }
                     >
                         <span class="tl-clip-name">{name}</span>
+                        {markers}
                         <span
                             class="tl-handle tl-handle-left"
                             title="Recortar inicio"
@@ -145,6 +162,7 @@ pub fn TimelineBar() -> impl IntoView {
 
         let playhead = frame as f32 * zoom;
         let ctx_seek = ctx_data.clone();
+        let ctx_seek_ruler = ctx_data.clone();
         let ctx_play = ctx_data.clone();
         let ctx_split = ctx_data.clone();
         let ctx_delete = ctx_data.clone();
@@ -206,7 +224,32 @@ pub fn TimelineBar() -> impl IntoView {
                     }>{icon("zoom-in")}</button>
                 </div>
                 <div class="tl-scroll">
-                    <div class="tl-ruler" style=format!("width:{width}px")>{ruler}</div>
+                    <div
+                        class="tl-ruler"
+                        style=format!("width:{width}px")
+                        on:pointerdown=move |ev| {
+                            let position = strip_rect()
+                                .map(|rect| {
+                                    (((ev.client_x() as f32 - rect.left() as f32) / zoom).round()
+                                        .max(0.0)) as usize
+                                })
+                                .unwrap_or(0);
+                            ctx_seek_ruler.with(|ed| {
+                                ed.timeline_seek(position);
+                                let left = strip_rect().map(|r| r.left() as f32).unwrap_or(0.0);
+                                ed.timeline_ui_drag = Some(TimelineUiDrag {
+                                    kind: TimelineUiDragKind::Playhead,
+                                    clip: None,
+                                    start_x: ev.client_x() as f32,
+                                    left,
+                                    zoom: ed.timeline_zoom,
+                                    orig_start: 0,
+                                    orig_in: 0,
+                                    orig_len: 0,
+                                });
+                            });
+                        }
+                    >{ruler}</div>
                     <div
                         class="tl-strip"
                         style=format!("width:{width}px")
