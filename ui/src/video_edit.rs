@@ -4,7 +4,91 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::model::Rgb;
 use crate::scene::{insert_key, remove_key, sample_transform, Transform, TransformKey};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum MaskShape {
+    Ellipse,
+    Rect,
+}
+
+impl MaskShape {
+    pub fn label(self) -> &'static str {
+        match self {
+            MaskShape::Ellipse => "Elipse",
+            MaskShape::Rect => "Rectángulo",
+        }
+    }
+
+    pub fn from_index(index: i32) -> Self {
+        if index == 1 {
+            MaskShape::Rect
+        } else {
+            MaskShape::Ellipse
+        }
+    }
+
+    pub fn index(self) -> i32 {
+        match self {
+            MaskShape::Ellipse => 0,
+            MaskShape::Rect => 1,
+        }
+    }
+}
+
+/// Máscara normalizada (0..1) relativa al fotograma del clip.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub struct ClipMask {
+    pub enabled: bool,
+    pub shape: MaskShape,
+    pub cx: f32,
+    pub cy: f32,
+    pub rx: f32,
+    pub ry: f32,
+    /// Suavizado del borde, 0..0.9.
+    pub feather: f32,
+}
+
+impl Default for ClipMask {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            shape: MaskShape::Ellipse,
+            cx: 0.5,
+            cy: 0.5,
+            rx: 0.35,
+            ry: 0.35,
+            feather: 0.15,
+        }
+    }
+}
+
+impl ClipMask {
+    /// Opacidad de la máscara en una celda (0 fuera, 1 dentro).
+    pub fn alpha_at(&self, x: usize, y: usize, cols: usize, rows: usize) -> f32 {
+        if !self.enabled || cols == 0 || rows == 0 {
+            return 1.0;
+        }
+        let nx = (x as f32 + 0.5) / cols as f32;
+        let ny = (y as f32 + 0.5) / rows as f32;
+        let dx = (nx - self.cx) / self.rx.max(0.001);
+        let dy = (ny - self.cy) / self.ry.max(0.001);
+        let distance = match self.shape {
+            MaskShape::Rect => dx.abs().max(dy.abs()),
+            MaskShape::Ellipse => (dx * dx + dy * dy).sqrt(),
+        };
+        let feather = self.feather.clamp(0.0, 0.9);
+        let inner = 1.0 - feather;
+        if distance <= inner {
+            1.0
+        } else if distance >= 1.0 {
+            0.0
+        } else {
+            (1.0 - distance) / (1.0 - inner).max(0.001)
+        }
+    }
+}
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct TimelineClip {
@@ -20,6 +104,10 @@ pub struct TimelineClip {
     pub source_len: usize,
     /// Keyframes de transformación relativos al inicio del clip.
     pub transform: Vec<TransformKey>,
+    /// Máscara aplicada al clip.
+    pub mask: ClipMask,
+    /// Fondo sólido del clip (rellena el lienzo detrás).
+    pub bg: Option<Rgb>,
 }
 
 impl TimelineClip {
@@ -71,6 +159,8 @@ impl Timeline {
                 length: source_len,
                 source_len,
                 transform: Vec::new(),
+                mask: ClipMask::default(),
+                bg: None,
             }],
             next_id: 2,
             snap: true,

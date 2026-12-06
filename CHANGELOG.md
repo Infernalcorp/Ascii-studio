@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.7.0 — «Video Lab · máscaras y fondos»
+
+### Añadido
+
+- **Máscaras por clip**: elipse o rectángulo, con centro, tamaño y suavizado de
+  borde, aplicadas en vivo sobre el ASCII (el clásico «ASCII solo en el
+  emblema»).
+- **Fondo sólido por clip**: negro, blanco, rojo, azul, verde o gris detrás del
+  clip, visible fuera de la máscara.
+- El render, la reproducción y el **GIF** respetan máscara y fondo.
+
 ## 3.6.0 — «Video Lab · transformaciones»
 
 ### Añadido

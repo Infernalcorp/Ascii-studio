@@ -754,23 +754,64 @@ impl Editor {
             .timeline
             .as_ref()
             .and_then(|timeline| timeline.source_frame(position));
-        let cells = match source.and_then(|index| clip.frames.get(index)) {
+        let mut content = match source.and_then(|index| clip.frames.get(index)) {
             Some(cells) => cells.clone(),
             None => vec![Cell::default(); cols * rows],
         };
+        let mut mask = None;
+        let mut bg = None;
         if let Some(timeline) = self.timeline.as_ref() {
             if let Some(index) = timeline.clip_index_at(position) {
                 if let Some(clip) = timeline.clips.get(index) {
                     let relative = position - clip.start;
                     let transform = clip.transform_at(relative);
                     if !transform.is_identity() {
-                        let transformed = scene::transform_cells(&cells, cols, rows, &transform);
-                        return Some((transformed, cols, rows));
+                        content = scene::transform_cells(&content, cols, rows, &transform);
+                    }
+                    mask = Some(clip.mask);
+                    bg = clip.bg;
+                }
+            }
+        }
+        if let Some(mask) = mask {
+            if mask.enabled {
+                for y in 0..rows {
+                    for x in 0..cols {
+                        let alpha = mask.alpha_at(x, y, cols, rows);
+                        let cell = &mut content[y * cols + x];
+                        if alpha <= 0.001 {
+                            cell.clear();
+                        } else if alpha < 0.999 {
+                            cell.a = (cell.a as f32 * alpha).round() as u8;
+                        }
                     }
                 }
             }
         }
-        Some((cells, cols, rows))
+        match bg {
+            Some(color) => {
+                let mut out = vec![
+                    Cell {
+                        ch: ' ',
+                        fg: color,
+                        bg: color,
+                        a: 0,
+                        ba: 255,
+                    };
+                    cols * rows
+                ];
+                for (slot, cell) in out.iter_mut().zip(content.iter()) {
+                    if cell.a > 0 {
+                        let mut overlay = *cell;
+                        overlay.bg = color;
+                        overlay.ba = 255;
+                        *slot = overlay;
+                    }
+                }
+                Some((out, cols, rows))
+            }
+            None => Some((content, cols, rows)),
+        }
     }
 
     /// Copia la composición del timeline en `index` al documento activo.
@@ -893,6 +934,52 @@ impl Editor {
         } else {
             self.status = "No hay keyframe en este fotograma".into();
         }
+    }
+
+    pub fn clip_mask(&self, index: usize) -> Option<crate::video_edit::ClipMask> {
+        self.timeline
+            .as_ref()
+            .and_then(|timeline| timeline.clips.get(index))
+            .map(|clip| clip.mask)
+    }
+
+    pub fn clip_set_mask(
+        &mut self,
+        index: usize,
+        f: impl FnOnce(&mut crate::video_edit::ClipMask),
+    ) {
+        if let Some(clip) = self
+            .timeline
+            .as_mut()
+            .and_then(|timeline| timeline.clips.get_mut(index))
+        {
+            f(&mut clip.mask);
+        }
+        let frame = self.video_frame;
+        self.apply_video_frame(frame);
+    }
+
+    pub fn clip_bg(&self, index: usize) -> Option<Rgb> {
+        self.timeline
+            .as_ref()
+            .and_then(|timeline| timeline.clips.get(index))
+            .and_then(|clip| clip.bg)
+    }
+
+    pub fn clip_set_bg(&mut self, index: usize, color: Option<Rgb>) {
+        if let Some(clip) = self
+            .timeline
+            .as_mut()
+            .and_then(|timeline| timeline.clips.get_mut(index))
+        {
+            clip.bg = color;
+        }
+        let frame = self.video_frame;
+        self.apply_video_frame(frame);
+        self.status = match color {
+            Some(_) => "Fondo sólido aplicado".into(),
+            None => "Fondo sólido desactivado".into(),
+        };
     }
 
     // ---- Timeline de vídeo -------------------------------------------

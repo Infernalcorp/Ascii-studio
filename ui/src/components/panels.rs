@@ -590,6 +590,140 @@ fn VideoPanel() -> impl IntoView {
     let ctx_gif = ctx.clone();
     let ctx_seek = ctx.clone();
 
+    let ctx_mask = ctx.clone();
+    let mask_panel = move || {
+        let _ = ver.get();
+        let Some(index) = ctx_mask.read(|ed| ed.timeline_sel) else {
+            return ().into_view();
+        };
+        let Some((mask, bg)) =
+            ctx_mask.read(|ed| ed.clip_mask(index).map(|mask| (mask, ed.clip_bg(index))))
+        else {
+            return ().into_view();
+        };
+        let bg_index = match bg {
+            None => 0,
+            Some([0, 0, 0]) => 1,
+            Some([255, 255, 255]) => 2,
+            Some([200, 40, 40]) => 3,
+            Some([40, 80, 200]) => 4,
+            Some([40, 160, 90]) => 5,
+            Some([110, 110, 110]) => 6,
+            _ => 0,
+        };
+        let cx = (mask.cx * 100.0).round() as i32;
+        let cy = (mask.cy * 100.0).round() as i32;
+        let rx = (mask.rx * 100.0).round() as i32;
+        let ry = (mask.ry * 100.0).round() as i32;
+        let feather = (mask.feather * 100.0).round() as i32;
+        let set_cx = move |ed: &mut crate::editor::Editor, v: i32| {
+            ed.clip_set_mask(index, |m| m.cx = v as f32 / 100.0);
+        };
+        let set_cy = move |ed: &mut crate::editor::Editor, v: i32| {
+            ed.clip_set_mask(index, |m| m.cy = v as f32 / 100.0);
+        };
+        let set_rx = move |ed: &mut crate::editor::Editor, v: i32| {
+            ed.clip_set_mask(index, |m| m.rx = (v as f32 / 100.0).max(0.01));
+        };
+        let set_ry = move |ed: &mut crate::editor::Editor, v: i32| {
+            ed.clip_set_mask(index, |m| m.ry = (v as f32 / 100.0).max(0.01));
+        };
+        let set_feather = move |ed: &mut crate::editor::Editor, v: i32| {
+            ed.clip_set_mask(index, |m| m.feather = v as f32 / 100.0);
+        };
+        let ctx_enabled = ctx_mask.clone();
+        let ctx_shape = ctx_mask.clone();
+        let ctx_bg = ctx_mask.clone();
+        let ctx_full = ctx_mask.clone();
+
+        view! {
+            <div class="panel-section">
+                <div class="section-head">
+                    <span>"Máscara y fondo"</span>
+                    <span class="section-badge">
+                        {if mask.enabled { "MÁSCARA" } else { "LIBRE" }}
+                    </span>
+                </div>
+                <label class="ctl-check">
+                    <input
+                        type="checkbox"
+                        prop:checked=mask.enabled
+                        on:change=move |ev| {
+                            let value = event_target_checked(&ev);
+                            ctx_enabled.with(|ed| ed.clip_set_mask(index, |m| m.enabled = value));
+                        }
+                    />
+                    <span>"Máscara activa"</span>
+                </label>
+                <label class="ctl ctl-select" title="Forma de la máscara">
+                    <span class="ctl-label">"Forma"</span>
+                    <select on:change=move |ev| {
+                        if let Ok(v) = event_target_value(&ev).parse::<i32>() {
+                            ctx_shape.with(|ed| {
+                                ed.clip_set_mask(index, |m| {
+                                    m.shape = crate::video_edit::MaskShape::from_index(v)
+                                })
+                            });
+                        }
+                    }>
+                        <option value="0" selected=mask.shape.index() == 0>"Elipse"</option>
+                        <option value="1" selected=mask.shape.index() == 1>"Rectángulo"</option>
+                    </select>
+                </label>
+                <div class="ctl-grid">
+                    {anim_number(&ctx_mask, "Centro X %", cx, 0, 100, set_cx)}
+                    {anim_number(&ctx_mask, "Centro Y %", cy, 0, 100, set_cy)}
+                    {anim_number(&ctx_mask, "Tamaño X %", rx, 5, 100, set_rx)}
+                    {anim_number(&ctx_mask, "Tamaño Y %", ry, 5, 100, set_ry)}
+                    {anim_number(&ctx_mask, "Suavizado %", feather, 0, 90, set_feather)}
+                </div>
+                <label class="ctl ctl-select" title="Fondo sólido detrás del clip">
+                    <span class="ctl-label">"Fondo"</span>
+                    <select on:change=move |ev| {
+                        if let Ok(v) = event_target_value(&ev).parse::<i32>() {
+                            let color = match v {
+                                1 => Some([0, 0, 0]),
+                                2 => Some([255, 255, 255]),
+                                3 => Some([200, 40, 40]),
+                                4 => Some([40, 80, 200]),
+                                5 => Some([40, 160, 90]),
+                                6 => Some([110, 110, 110]),
+                                _ => None,
+                            };
+                            ctx_bg.with(|ed| ed.clip_set_bg(index, color));
+                        }
+                    }>
+                        <option value="0" selected=bg_index == 0>"Sin fondo"</option>
+                        <option value="1" selected=bg_index == 1>"Negro"</option>
+                        <option value="2" selected=bg_index == 2>"Blanco"</option>
+                        <option value="3" selected=bg_index == 3>"Rojo"</option>
+                        <option value="4" selected=bg_index == 4>"Azul"</option>
+                        <option value="5" selected=bg_index == 5>"Verde"</option>
+                        <option value="6" selected=bg_index == 6>"Gris"</option>
+                    </select>
+                </label>
+                <button class="btn small full" on:click=move |_| {
+                    ctx_full.with(|ed| {
+                        ed.clip_set_mask(index, |m| {
+                            *m = crate::video_edit::ClipMask {
+                                enabled: true,
+                                shape: crate::video_edit::MaskShape::Ellipse,
+                                cx: 0.5,
+                                cy: 0.5,
+                                rx: 0.35,
+                                ry: 0.35,
+                                feather: 0.15,
+                            };
+                        });
+                    });
+                }>"Restablecer máscara"</button>
+                <div class="section-note">
+                    "La máscara recorta el clip (elipse o rectángulo). Con fondo sólido, el ASCII queda solo dentro de la máscara sobre ese color."
+                </div>
+            </div>
+        }
+        .into_view()
+    };
     let ctx_tf = ctx.clone();
     let transform_panel = move || {
         let _ = ver.get();
@@ -755,6 +889,7 @@ fn VideoPanel() -> impl IntoView {
                 )}
             </div>
             {transform_panel}
+            {mask_panel}
             <div class="panel-section">
                 <div class="section-head"><span>"Exportar"</span></div>
                 <button class="btn primary full" on:click=move |_| actions::exec(&ctx_gif, Command::VideoExportGif)>
