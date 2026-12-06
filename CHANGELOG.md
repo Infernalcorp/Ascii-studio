@@ -1,5 +1,17 @@
 # Changelog
 
+## 3.9.0 — «Video Lab · multi-pista»
+
+### Añadido
+
+- **Timeline multi-pista** (hasta 8 pistas): los clips se componen de abajo
+  arriba, con transformación, máscara, efecto y fondo por clip.
+- Botón **+ Pista** en la barra del timeline y selector **Pista** en el panel de
+  transformación para mover el clip entre pistas.
+- Cada pista se dibuja en su propia fila; el playhead y el seek funcionan en
+  todas.
+- El render, la reproducción y el **GIF** componen todas las pistas.
+
 ## 3.8.0 — «Video Lab · efectos dinámicos»
 
 ### Añadido

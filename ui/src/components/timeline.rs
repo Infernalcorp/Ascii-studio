@@ -20,38 +20,44 @@ pub fn TimelineBar() -> impl IntoView {
     let ctx_data = ctx.clone();
     let body = move || {
         let _ = ver.get();
-        let Some((clips, frame, len, zoom, selected, snap, playing)) = ctx_data.read(|ed| {
-            ed.timeline.as_ref().map(|timeline| {
-                (
-                    timeline
-                        .clips
-                        .iter()
-                        .map(|clip| {
-                            (
-                                clip.name.clone(),
-                                clip.start,
-                                clip.length,
-                                clip.source_in,
-                                clip.source_len,
-                                clip.transform
-                                    .iter()
-                                    .map(|key| key.frame)
-                                    .collect::<Vec<_>>(),
-                                clip.effect.kind.short().to_string(),
-                            )
-                        })
-                        .collect::<Vec<_>>(),
-                    ed.video_frame,
-                    timeline.len(),
-                    ed.timeline_zoom.clamp(2.0, 40.0),
-                    ed.timeline_sel,
-                    timeline.snap,
-                    ed.video_playing,
-                )
+        let Some((clips, frame, len, zoom, selected, snap, playing, tracks)) =
+            ctx_data.read(|ed| {
+                ed.timeline.as_ref().map(|timeline| {
+                    (
+                        timeline
+                            .clips
+                            .iter()
+                            .map(|clip| {
+                                (
+                                    clip.name.clone(),
+                                    clip.start,
+                                    clip.length,
+                                    clip.source_in,
+                                    clip.source_len,
+                                    clip.transform
+                                        .iter()
+                                        .map(|key| key.frame)
+                                        .collect::<Vec<_>>(),
+                                    clip.effect.kind.short().to_string(),
+                                    clip.track,
+                                )
+                            })
+                            .collect::<Vec<_>>(),
+                        ed.video_frame,
+                        timeline.len(),
+                        ed.timeline_zoom.clamp(2.0, 40.0),
+                        ed.timeline_sel,
+                        timeline.snap,
+                        ed.video_playing,
+                        timeline.tracks.max(1),
+                    )
+                })
             })
-        }) else {
+        else {
             return ().into_view();
         };
+        const ROW_H: f32 = 38.0;
+        let strip_height = tracks as f32 * ROW_H;
 
         let width = (len.max(1) as f32 * zoom).max(240.0);
         let step = if zoom >= 14.0 {
@@ -77,13 +83,15 @@ pub fn TimelineBar() -> impl IntoView {
         let clips_view = clips
             .iter()
             .enumerate()
-            .map(|(index, (name, start, length, source_in, _source_len, key_frames, fx))| {
-                let left = *start as f32 * zoom;
-                let clip_width = (*length as f32 * zoom).max(8.0);
-                let start = *start;
-                let length = *length;
-                let source_in = *source_in;
-                let name = name.clone();
+            .map(
+                |(index, (name, start, length, source_in, _source_len, key_frames, fx, track))| {
+                    let left = *start as f32 * zoom;
+                    let clip_width = (*length as f32 * zoom).max(8.0);
+                    let top = *track as f32 * ROW_H + 3.0;
+                    let start = *start;
+                    let length = *length;
+                    let source_in = *source_in;
+                    let name = name.clone();
                 let markers = key_frames
                     .iter()
                     .map(|frame| {
@@ -119,8 +127,8 @@ pub fn TimelineBar() -> impl IntoView {
                     <div
                         class="tl-clip"
                         class:selected=selected == Some(index)
-                        style=format!("left:{left}px;width:{clip_width}px")
-                        title=format!("{name} · {length} frames")
+                        style=format!("left:{left}px;top:{top}px;width:{clip_width}px")
+                        title=format!("{name} · {length} frames · pista {}", *track + 1)
                         on:pointerdown=move |ev| {
                             ev.prevent_default();
                             ev.stop_propagation();
@@ -173,6 +181,7 @@ pub fn TimelineBar() -> impl IntoView {
         let ctx_snap = ctx_data.clone();
         let ctx_zoom_in = ctx_data.clone();
         let ctx_zoom_out = ctx_data.clone();
+        let ctx_add_track = ctx_data.clone();
 
         view! {
             <div class="timeline-bar">
@@ -218,6 +227,15 @@ pub fn TimelineBar() -> impl IntoView {
                         />
                         <span>"Snap"</span>
                     </label>
+                    <button
+                        class="tl-btn tl-btn-wide"
+                        title="Añadir una pista encima"
+                        on:click=move |_| {
+                            ctx_add_track.with(|ed| {
+                                ed.timeline_add_track();
+                            });
+                        }
+                    >"+ Pista"</button>
                     <div class="tl-spacer"></div>
                     <span class="tl-counter">{format!("{} / {}", frame + 1, len.max(1))}</span>
                     <button class="tl-btn" title="Alejar timeline" on:click=move |_| {
@@ -256,7 +274,7 @@ pub fn TimelineBar() -> impl IntoView {
                     >{ruler}</div>
                     <div
                         class="tl-strip"
-                        style=format!("width:{width}px")
+                        style=format!("width:{width}px;height:{strip_height}px")
                         on:pointerdown=move |ev| {
                             let position = strip_rect()
                                 .map(|rect| {

@@ -235,6 +235,9 @@ pub struct TimelineClip {
     /// Efecto dinámico de entrada/latido/partículas.
     #[serde(default)]
     pub effect: ClipEffect,
+    /// Pista del timeline (0 = base, mayor = encima).
+    #[serde(default)]
+    pub track: usize,
 }
 
 impl TimelineClip {
@@ -272,6 +275,13 @@ pub struct Timeline {
     pub clips: Vec<TimelineClip>,
     pub next_id: u64,
     pub snap: bool,
+    /// Número de pistas (0 = base, la última se dibuja encima).
+    #[serde(default = "default_tracks")]
+    pub tracks: usize,
+}
+
+fn default_tracks() -> usize {
+    1
 }
 
 impl Timeline {
@@ -289,9 +299,11 @@ impl Timeline {
                 mask: ClipMask::default(),
                 bg: None,
                 effect: ClipEffect::default(),
+                track: 0,
             }],
             next_id: 2,
             snap: true,
+            tracks: 1,
         }
     }
 
@@ -304,29 +316,50 @@ impl Timeline {
         self.clips.is_empty()
     }
 
-    /// Fotograma del vídeo fuente que corresponde a una posición del timeline.
-    pub fn source_frame(&self, position: usize) -> Option<usize> {
-        for clip in &self.clips {
-            if position >= clip.start && position < clip.end() {
-                let offset = position - clip.start;
-                return Some((clip.source_in + offset).min(clip.source_len - 1));
-            }
-        }
-        None
+    /// Índices de los clips presentes en `position`, de abajo (pista 0) arriba.
+    pub fn clips_at(&self, position: usize) -> Vec<usize> {
+        let mut indices: Vec<usize> = self
+            .clips
+            .iter()
+            .enumerate()
+            .filter(|(_, clip)| position >= clip.start && position < clip.end())
+            .map(|(index, _)| index)
+            .collect();
+        indices.sort_by_key(|&index| {
+            let clip = &self.clips[index];
+            (clip.track, clip.id)
+        });
+        indices
     }
 
+    /// Clip superior en `position` (el que recibe la selección y los cortes).
     pub fn clip_index_at(&self, position: usize) -> Option<usize> {
-        self.clips
-            .iter()
-            .position(|clip| position >= clip.start && position < clip.end())
+        self.clips_at(position).last().copied()
+    }
+
+    /// Añade una pista vacía encima y devuelve su índice.
+    pub fn add_track(&mut self) -> usize {
+        self.tracks = (self.tracks + 1).min(8);
+        self.tracks - 1
+    }
+
+    /// Asigna un clip a una pista existente.
+    pub fn set_clip_track(&mut self, index: usize, track: usize) -> bool {
+        let track = track.min(self.tracks.saturating_sub(1));
+        match self.clips.get_mut(index) {
+            Some(clip) if clip.track != track => {
+                clip.track = track;
+                true
+            }
+            _ => false,
+        }
     }
 
     /// Divide el clip que contiene `position` (sin incluir sus bordes).
     pub fn split_at(&mut self, position: usize) -> Option<usize> {
-        let index = self
-            .clips
-            .iter()
-            .position(|clip| position > clip.start && position < clip.end())?;
+        let index = self.clips_at(position).into_iter().rev().find(|&index| {
+            position > self.clips[index].start && position < self.clips[index].end()
+        })?;
         let left_len = position - self.clips[index].start;
         let mut right = self.clips[index].clone();
         right.id = self.next_id;

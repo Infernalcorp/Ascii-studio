@@ -14,7 +14,7 @@ on:
       version:
         description: "Versión X.Y.Z"
         required: true
-        default: "3.8.0"
+        default: "3.9.0"
 
 permissions:
   contents: write
@@ -97,6 +97,12 @@ jobs:
             calibrado, capas, selección por objeto, animación por objetos con
             glifos que rotan y se mezclan, assets integrados y exportación a PNG,
             TXT, SVG, HTML, ANSI, GIF y WebM.
+
+            ### Novedades de la 3.9 «Video Lab · multi-pista»
+
+            - **Timeline multi-pista** (hasta 8): composición de abajo arriba con
+              transformación, máscara, efecto y fondo por clip.
+            - Botón **+ Pista** y selector de pista por clip.
 
             ### Novedades de la 3.8 «Video Lab · efectos dinámicos»
 

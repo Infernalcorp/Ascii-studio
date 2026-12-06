@@ -2521,8 +2521,7 @@ button:focus-visible {
 
 .tl-scroll {
   flex: 1;
-  overflow-x: auto;
-  overflow-y: hidden;
+  overflow: auto;
   padding: 0 12px 10px;
 }
 
@@ -2549,7 +2548,7 @@ button:focus-visible {
 
 .tl-strip {
   position: relative;
-  height: 82px;
+  min-height: 38px;
   background: #131313;
   border: 1px solid var(--border);
   border-radius: 4px;
@@ -2558,8 +2557,8 @@ button:focus-visible {
 
 .tl-clip {
   position: absolute;
-  top: 7px;
-  height: 66px;
+  top: 3px;
+  height: 32px;
   overflow: hidden;
   background: linear-gradient(#303030, #232323);
   border: 1px solid #4a4a4a;
@@ -2574,12 +2573,12 @@ button:focus-visible {
 
 .tl-clip-name {
   position: absolute;
-  top: 6px;
+  top: 3px;
   left: 9px;
   right: 9px;
   overflow: hidden;
   color: #ddd;
-  font-size: 10px;
+  font-size: 9px;
   white-space: nowrap;
   text-overflow: ellipsis;
   pointer-events: none;
@@ -2649,4 +2648,11 @@ button:focus-visible {
   background: #ffd166;
   border-radius: 2px;
   pointer-events: none;
+}
+
+.tl-btn-wide {
+  width: auto;
+  padding: 0 7px;
+  font-size: 9px;
+  letter-spacing: 0.3px;
 }

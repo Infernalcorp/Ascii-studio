@@ -747,53 +747,46 @@ impl Editor {
     }
 
     /// Celdas que produce el timeline en una posición (huecos = vacío).
+    /// Compone las pistas de abajo arriba: cada clip aporta su transformación,
+    /// máscara, efecto y fondo.
     pub fn video_cells_at(&self, position: usize) -> Option<(Vec<Cell>, usize, usize)> {
-        let clip = self.video.as_ref()?;
-        let (cols, rows) = (clip.cols, clip.rows);
-        let source = self
-            .timeline
-            .as_ref()
-            .and_then(|timeline| timeline.source_frame(position));
-        let mut content = match source.and_then(|index| clip.frames.get(index)) {
-            Some(cells) => cells.clone(),
-            None => vec![Cell::default(); cols * rows],
+        let video = self.video.as_ref()?;
+        let (cols, rows) = (video.cols, video.rows);
+        let mut canvas = vec![Cell::default(); cols * rows];
+        let Some(timeline) = self.timeline.as_ref() else {
+            return Some((canvas, cols, rows));
         };
-        let mut mask = None;
-        let mut bg = None;
-        let mut effect = None;
-        let mut relative = 0usize;
-        if let Some(timeline) = self.timeline.as_ref() {
-            if let Some(index) = timeline.clip_index_at(position) {
-                if let Some(clip) = timeline.clips.get(index) {
-                    relative = position - clip.start;
-                    let transform = clip.transform_at(relative);
-                    if !transform.is_identity() {
-                        content = scene::transform_cells(&content, cols, rows, &transform);
-                    }
-                    mask = Some(clip.mask);
-                    bg = clip.bg;
-                    effect = Some(clip.effect);
-                }
+        for index in timeline.clips_at(position) {
+            let Some(clip) = timeline.clips.get(index) else {
+                continue;
+            };
+            let relative = position - clip.start;
+            let source = clip.source_in + relative;
+            let mut layer = match video.frames.get(source) {
+                Some(cells) => cells.clone(),
+                None => vec![Cell::default(); cols * rows],
+            };
+            let transform = clip.transform_at(relative);
+            if !transform.is_identity() {
+                layer = scene::transform_cells(&layer, cols, rows, &transform);
             }
-        }
-        if let Some(effect) = effect {
-            if effect.is_active() {
-                let scale = effect.scale_at(relative);
+            if clip.effect.is_active() {
+                let scale = clip.effect.scale_at(relative);
                 if (scale - 1.0).abs() > 0.001 {
                     let extra = crate::scene::Transform {
                         scale_x: scale,
                         scale_y: scale,
                         ..Default::default()
                     };
-                    content = scene::transform_cells(&content, cols, rows, &extra);
+                    layer = scene::transform_cells(&layer, cols, rows, &extra);
                 }
-                let alpha = effect.alpha_at(relative).clamp(0.0, 1.0);
-                let dissolve = effect.dissolve_at(relative);
+                let alpha = clip.effect.alpha_at(relative).clamp(0.0, 1.0);
+                let dissolve = clip.effect.dissolve_at(relative);
                 for y in 0..rows {
                     for x in 0..cols {
-                        let cell = &mut content[y * cols + x];
+                        let cell = &mut layer[y * cols + x];
                         if dissolve > 0.001
-                            && crate::video_edit::dissolve_noise(x, y, effect.seed) < dissolve
+                            && crate::video_edit::dissolve_noise(x, y, clip.effect.seed) < dissolve
                         {
                             cell.clear();
                             continue;
@@ -804,13 +797,11 @@ impl Editor {
                     }
                 }
             }
-        }
-        if let Some(mask) = mask {
-            if mask.enabled {
+            if clip.mask.enabled {
                 for y in 0..rows {
                     for x in 0..cols {
-                        let alpha = mask.alpha_at(x, y, cols, rows);
-                        let cell = &mut content[y * cols + x];
+                        let alpha = clip.mask.alpha_at(x, y, cols, rows);
+                        let cell = &mut layer[y * cols + x];
                         if alpha <= 0.001 {
                             cell.clear();
                         } else if alpha < 0.999 {
@@ -819,10 +810,8 @@ impl Editor {
                     }
                 }
             }
-        }
-        match bg {
-            Some(color) => {
-                let mut out = vec![
+            if let Some(color) = clip.bg {
+                let mut opaque = vec![
                     Cell {
                         ch: ' ',
                         fg: color,
@@ -832,7 +821,7 @@ impl Editor {
                     };
                     cols * rows
                 ];
-                for (slot, cell) in out.iter_mut().zip(content.iter()) {
+                for (slot, cell) in opaque.iter_mut().zip(layer.iter()) {
                     if cell.a > 0 {
                         let mut overlay = *cell;
                         overlay.bg = color;
@@ -840,10 +829,15 @@ impl Editor {
                         *slot = overlay;
                     }
                 }
-                Some((out, cols, rows))
+                layer = opaque;
             }
-            None => Some((content, cols, rows)),
+            for (dst, src) in canvas.iter_mut().zip(layer.iter()) {
+                if src.a > 0 || src.ba > 0 {
+                    *dst = *src;
+                }
+            }
         }
+        Some((canvas, cols, rows))
     }
 
     /// Copia la composición del timeline en `index` al documento activo.
@@ -1040,6 +1034,35 @@ impl Editor {
             .map(|effect| effect.kind.label())
             .unwrap_or("Sin efecto");
         self.status = format!("Efecto: {label}");
+    }
+
+    pub fn timeline_add_track(&mut self) -> usize {
+        let Some(timeline) = self.timeline.as_mut() else {
+            return 0;
+        };
+        let track = timeline.add_track();
+        self.status = format!("Pista {} añadida", track + 1);
+        track
+    }
+
+    pub fn clip_track(&self, index: usize) -> Option<usize> {
+        self.timeline
+            .as_ref()
+            .and_then(|timeline| timeline.clips.get(index))
+            .map(|clip| clip.track)
+    }
+
+    pub fn clip_set_track(&mut self, index: usize, track: usize) {
+        let changed = self
+            .timeline
+            .as_mut()
+            .map(|timeline| timeline.set_clip_track(index, track))
+            .unwrap_or(false);
+        if changed {
+            let frame = self.video_frame;
+            self.apply_video_frame(frame);
+            self.status = format!("Clip movido a la pista {}", track + 1);
+        }
     }
 
     // ---- Timeline de vídeo -------------------------------------------

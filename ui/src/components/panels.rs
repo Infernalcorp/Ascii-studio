@@ -806,7 +806,7 @@ fn VideoPanel() -> impl IntoView {
             }
             .into_view();
         };
-        let Some((name, transform, has_key, key_count)) = ctx_tf.read(|ed| {
+        let Some((name, transform, has_key, key_count, track, tracks)) = ctx_tf.read(|ed| {
             ed.clip_transform(index).map(|transform| {
                 let name = ed
                     .timeline
@@ -814,11 +814,18 @@ fn VideoPanel() -> impl IntoView {
                     .and_then(|timeline| timeline.clips.get(index))
                     .map(|clip| clip.name.clone())
                     .unwrap_or_default();
+                let tracks = ed
+                    .timeline
+                    .as_ref()
+                    .map(|timeline| timeline.tracks.max(1))
+                    .unwrap_or(1);
                 (
                     name,
                     transform,
                     ed.clip_has_transform_key(index),
                     ed.clip_transform_key_count(index),
+                    ed.clip_track(index).unwrap_or(0),
+                    tracks,
                 )
             })
         }) else {
@@ -857,6 +864,7 @@ fn VideoPanel() -> impl IntoView {
         let ctx_key = ctx_tf.clone();
         let ctx_remove = ctx_tf.clone();
         let ctx_reset = ctx_tf.clone();
+        let ctx_track = ctx_tf.clone();
 
         view! {
             <div class="panel-section">
@@ -867,6 +875,24 @@ fn VideoPanel() -> impl IntoView {
                     </span>
                 </div>
                 <div class="section-note">{name}</div>
+                <label class="ctl ctl-select" title="Pista del clip (las pistas superiores se dibujan encima)">
+                    <span class="ctl-label">"Pista"</span>
+                    <select on:change=move |ev| {
+                        if let Ok(v) = event_target_value(&ev).parse::<usize>() {
+                            ctx_track.with(|ed| ed.clip_set_track(index, v));
+                        }
+                    }>
+                        {(0..tracks)
+                            .map(|t| {
+                                view! {
+                                    <option value=t.to_string() selected=t == track>
+                                        {format!("Pista {}", t + 1)}
+                                    </option>
+                                }
+                            })
+                            .collect_view()}
+                    </select>
+                </label>
                 <div class="ctl-grid tf-grid">
                     {anim_number(&ctx_tf, "X", x, -200, 200, set_x)}
                     {anim_number(&ctx_tf, "Y", y, -200, 200, set_y)}
