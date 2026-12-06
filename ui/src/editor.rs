@@ -760,16 +760,48 @@ impl Editor {
         };
         let mut mask = None;
         let mut bg = None;
+        let mut effect = None;
+        let mut relative = 0usize;
         if let Some(timeline) = self.timeline.as_ref() {
             if let Some(index) = timeline.clip_index_at(position) {
                 if let Some(clip) = timeline.clips.get(index) {
-                    let relative = position - clip.start;
+                    relative = position - clip.start;
                     let transform = clip.transform_at(relative);
                     if !transform.is_identity() {
                         content = scene::transform_cells(&content, cols, rows, &transform);
                     }
                     mask = Some(clip.mask);
                     bg = clip.bg;
+                    effect = Some(clip.effect);
+                }
+            }
+        }
+        if let Some(effect) = effect {
+            if effect.is_active() {
+                let scale = effect.scale_at(relative);
+                if (scale - 1.0).abs() > 0.001 {
+                    let extra = crate::scene::Transform {
+                        scale_x: scale,
+                        scale_y: scale,
+                        ..Default::default()
+                    };
+                    content = scene::transform_cells(&content, cols, rows, &extra);
+                }
+                let alpha = effect.alpha_at(relative).clamp(0.0, 1.0);
+                let dissolve = effect.dissolve_at(relative);
+                for y in 0..rows {
+                    for x in 0..cols {
+                        let cell = &mut content[y * cols + x];
+                        if dissolve > 0.001
+                            && crate::video_edit::dissolve_noise(x, y, effect.seed) < dissolve
+                        {
+                            cell.clear();
+                            continue;
+                        }
+                        if alpha < 0.999 {
+                            cell.a = (cell.a as f32 * alpha).round() as u8;
+                        }
+                    }
                 }
             }
         }
@@ -980,6 +1012,34 @@ impl Editor {
             Some(_) => "Fondo sólido aplicado".into(),
             None => "Fondo sólido desactivado".into(),
         };
+    }
+
+    pub fn clip_effect(&self, index: usize) -> Option<crate::video_edit::ClipEffect> {
+        self.timeline
+            .as_ref()
+            .and_then(|timeline| timeline.clips.get(index))
+            .map(|clip| clip.effect)
+    }
+
+    pub fn clip_set_effect(
+        &mut self,
+        index: usize,
+        f: impl FnOnce(&mut crate::video_edit::ClipEffect),
+    ) {
+        if let Some(clip) = self
+            .timeline
+            .as_mut()
+            .and_then(|timeline| timeline.clips.get_mut(index))
+        {
+            f(&mut clip.effect);
+        }
+        let frame = self.video_frame;
+        self.apply_video_frame(frame);
+        let label = self
+            .clip_effect(index)
+            .map(|effect| effect.kind.label())
+            .unwrap_or("Sin efecto");
+        self.status = format!("Efecto: {label}");
     }
 
     // ---- Timeline de vídeo -------------------------------------------

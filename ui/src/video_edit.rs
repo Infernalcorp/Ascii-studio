@@ -90,6 +90,130 @@ impl ClipMask {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ClipEffectKind {
+    None,
+    GrowIn,
+    Pulse,
+    Dissolve,
+}
+
+impl ClipEffectKind {
+    pub fn label(self) -> &'static str {
+        match self {
+            ClipEffectKind::None => "Sin efecto",
+            ClipEffectKind::GrowIn => "GrowIn (entrada)",
+            ClipEffectKind::Pulse => "Pulse (latido)",
+            ClipEffectKind::Dissolve => "Dissolve (partículas)",
+        }
+    }
+
+    pub fn short(self) -> &'static str {
+        match self {
+            ClipEffectKind::None => "",
+            ClipEffectKind::GrowIn => "GROW",
+            ClipEffectKind::Pulse => "PULSE",
+            ClipEffectKind::Dissolve => "DISSOLVE",
+        }
+    }
+
+    pub fn from_index(index: i32) -> Self {
+        match index {
+            1 => ClipEffectKind::GrowIn,
+            2 => ClipEffectKind::Pulse,
+            3 => ClipEffectKind::Dissolve,
+            _ => ClipEffectKind::None,
+        }
+    }
+
+    pub fn index(self) -> i32 {
+        match self {
+            ClipEffectKind::None => 0,
+            ClipEffectKind::GrowIn => 1,
+            ClipEffectKind::Pulse => 2,
+            ClipEffectKind::Dissolve => 3,
+        }
+    }
+}
+
+/// Efecto dinámico aplicado al clip (relativo a su inicio).
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub struct ClipEffect {
+    pub kind: ClipEffectKind,
+    /// Entrada en fotogramas (GrowIn/Dissolve) o periodo del pulso.
+    pub duration: usize,
+    /// Intensidad 0..1.
+    pub strength: f32,
+    /// Semilla de las partículas de Dissolve.
+    pub seed: u32,
+}
+
+impl Default for ClipEffect {
+    fn default() -> Self {
+        Self {
+            kind: ClipEffectKind::None,
+            duration: 8,
+            strength: 0.6,
+            seed: 7,
+        }
+    }
+}
+
+impl ClipEffect {
+    pub fn is_active(&self) -> bool {
+        self.kind != ClipEffectKind::None
+    }
+
+    /// Progreso de entrada 0..1 con suavizado.
+    fn entry_progress(&self, relative: usize) -> f32 {
+        let duration = self.duration.max(1) as f32;
+        let t = ((relative as f32 + 1.0) / duration).clamp(0.0, 1.0);
+        1.0 - (1.0 - t).powi(3)
+    }
+
+    /// Escala adicional que aplica el efecto en un fotograma relativo.
+    pub fn scale_at(&self, relative: usize) -> f32 {
+        match self.kind {
+            ClipEffectKind::GrowIn => self.entry_progress(relative).max(0.001),
+            ClipEffectKind::Pulse => {
+                let period = self.duration.max(2) as f32;
+                let phase = std::f32::consts::TAU * relative as f32 / period;
+                1.0 + self.strength.clamp(0.0, 1.0) * 0.25 * phase.sin()
+            }
+            _ => 1.0,
+        }
+    }
+
+    /// Multiplicador de opacidad que aplica el efecto.
+    pub fn alpha_at(&self, relative: usize) -> f32 {
+        match self.kind {
+            ClipEffectKind::GrowIn => self.entry_progress(relative),
+            _ => 1.0,
+        }
+    }
+
+    /// Fracción de celdas ocultas (Dissolve) en un fotograma relativo.
+    pub fn dissolve_at(&self, relative: usize) -> f32 {
+        if self.kind != ClipEffectKind::Dissolve {
+            return 0.0;
+        }
+        let progress = self.entry_progress(relative);
+        (1.0 - progress) * self.strength.clamp(0.0, 1.0)
+    }
+}
+
+/// Ruido determinista por celda para las partículas de Dissolve.
+pub fn dissolve_noise(x: usize, y: usize, seed: u32) -> f32 {
+    let mut h = (x as u32)
+        .wrapping_mul(374_761_393)
+        .wrapping_add((y as u32).wrapping_mul(668_265_263))
+        .wrapping_add(seed.wrapping_mul(2_246_822_519));
+    h ^= h >> 13;
+    h = h.wrapping_mul(1_274_126_177);
+    h ^= h >> 16;
+    (h & 0xffff) as f32 / 65_535.0
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct TimelineClip {
     pub id: u64,
@@ -108,6 +232,9 @@ pub struct TimelineClip {
     pub mask: ClipMask,
     /// Fondo sólido del clip (rellena el lienzo detrás).
     pub bg: Option<Rgb>,
+    /// Efecto dinámico de entrada/latido/partículas.
+    #[serde(default)]
+    pub effect: ClipEffect,
 }
 
 impl TimelineClip {
@@ -161,6 +288,7 @@ impl Timeline {
                 transform: Vec::new(),
                 mask: ClipMask::default(),
                 bg: None,
+                effect: ClipEffect::default(),
             }],
             next_id: 2,
             snap: true,

@@ -1,5 +1,17 @@
 # Changelog
 
+## 3.8.0 — «Video Lab · efectos dinámicos»
+
+### Añadido
+
+- **GrowIn**: el clip entra escalando desde 0 con suavizado.
+- **Pulse**: latido continuo (escala oscilante) durante todo el clip.
+- **Dissolve**: materialización con partículas deterministas al inicio.
+- Panel **Efectos dinámicos** con duración, intensidad y semilla; el render, la
+  reproducción y el **GIF** aplican el efecto.
+- Insignia del efecto activo (`GROW` / `PULSE` / `DISSOLVE`) en el clip del
+  timeline.
+
 ## 3.7.0 — «Video Lab · máscaras y fondos»
 
 ### Añadido

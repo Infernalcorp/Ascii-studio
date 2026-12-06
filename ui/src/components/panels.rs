@@ -724,6 +724,74 @@ fn VideoPanel() -> impl IntoView {
         }
         .into_view()
     };
+    let ctx_fx = ctx.clone();
+    let effects_panel = move || {
+        let _ = ver.get();
+        let Some(index) = ctx_fx.read(|ed| ed.timeline_sel) else {
+            return ().into_view();
+        };
+        let Some(effect) = ctx_fx.read(|ed| ed.clip_effect(index)) else {
+            return ().into_view();
+        };
+        let duration = effect.duration.min(120) as i32;
+        let strength = (effect.strength * 100.0).round() as i32;
+        let seed = (effect.seed % 100) as i32;
+        let set_duration = move |ed: &mut crate::editor::Editor, v: i32| {
+            ed.clip_set_effect(index, |fx| fx.duration = v.max(1) as usize);
+        };
+        let set_strength = move |ed: &mut crate::editor::Editor, v: i32| {
+            ed.clip_set_effect(index, |fx| fx.strength = v as f32 / 100.0);
+        };
+        let set_seed = move |ed: &mut crate::editor::Editor, v: i32| {
+            ed.clip_set_effect(index, |fx| fx.seed = v.max(0) as u32);
+        };
+        let ctx_kind = ctx_fx.clone();
+        let ctx_reset = ctx_fx.clone();
+
+        view! {
+            <div class="panel-section">
+                <div class="section-head">
+                    <span>"Efectos dinámicos"</span>
+                    <span class="section-badge">
+                        {if effect.is_active() { effect.kind.short() } else { "OFF" }}
+                    </span>
+                </div>
+                <label class="ctl ctl-select" title="Efecto del clip">
+                    <span class="ctl-label">"Efecto"</span>
+                    <select on:change=move |ev| {
+                        if let Ok(v) = event_target_value(&ev).parse::<i32>() {
+                            ctx_kind.with(|ed| {
+                                ed.clip_set_effect(index, |fx| {
+                                    fx.kind = crate::video_edit::ClipEffectKind::from_index(v)
+                                })
+                            });
+                        }
+                    }>
+                        <option value="0" selected=effect.kind.index() == 0>"Sin efecto"</option>
+                        <option value="1" selected=effect.kind.index() == 1>"GrowIn (entrada)"</option>
+                        <option value="2" selected=effect.kind.index() == 2>"Pulse (latido)"</option>
+                        <option value="3" selected=effect.kind.index() == 3>"Dissolve (partículas)"</option>
+                    </select>
+                </label>
+                <div class="ctl-grid">
+                    {anim_number(&ctx_fx, "Duración (frames)", duration, 1, 120, set_duration)}
+                    {anim_number(&ctx_fx, "Intensidad %", strength, 0, 100, set_strength)}
+                    {anim_number(&ctx_fx, "Semilla", seed, 0, 99, set_seed)}
+                </div>
+                <button class="btn small full" on:click=move |_| {
+                    ctx_reset.with(|ed| {
+                        ed.clip_set_effect(index, |fx| {
+                            *fx = crate::video_edit::ClipEffect::default();
+                        });
+                    });
+                }>"Quitar efecto"</button>
+                <div class="section-note">
+                    "GrowIn escala desde 0 al empezar; Pulse late durante todo el clip; Dissolve materializa el ASCII con partículas al inicio. Se aplican al render, la reproducción y el GIF."
+                </div>
+            </div>
+        }
+        .into_view()
+    };
     let ctx_tf = ctx.clone();
     let transform_panel = move || {
         let _ = ver.get();
@@ -890,6 +958,7 @@ fn VideoPanel() -> impl IntoView {
             </div>
             {transform_panel}
             {mask_panel}
+            {effects_panel}
             <div class="panel-section">
                 <div class="section-head"><span>"Exportar"</span></div>
                 <button class="btn primary full" on:click=move |_| actions::exec(&ctx_gif, Command::VideoExportGif)>

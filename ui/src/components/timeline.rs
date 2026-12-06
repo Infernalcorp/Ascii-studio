@@ -37,6 +37,7 @@ pub fn TimelineBar() -> impl IntoView {
                                     .iter()
                                     .map(|key| key.frame)
                                     .collect::<Vec<_>>(),
+                                clip.effect.kind.short().to_string(),
                             )
                         })
                         .collect::<Vec<_>>(),
@@ -76,7 +77,7 @@ pub fn TimelineBar() -> impl IntoView {
         let clips_view = clips
             .iter()
             .enumerate()
-            .map(|(index, (name, start, length, source_in, _source_len, key_frames))| {
+            .map(|(index, (name, start, length, source_in, _source_len, key_frames, fx))| {
                 let left = *start as f32 * zoom;
                 let clip_width = (*length as f32 * zoom).max(8.0);
                 let start = *start;
@@ -131,6 +132,9 @@ pub fn TimelineBar() -> impl IntoView {
                     >
                         <span class="tl-clip-name">{name}</span>
                         {markers}
+                        {(!fx.is_empty()).then(|| view! {
+                            <span class="tl-clip-fx" title="Efecto dinámico activo">{fx.clone()}</span>
+                        })}
                         <span
                             class="tl-handle tl-handle-left"
                             title="Recortar inicio"
