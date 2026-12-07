@@ -177,6 +177,7 @@ pub struct TimelineUiDrag {
     pub clip: Option<usize>,
     pub start_x: f32,
     pub left: f32,
+    pub top: f32,
     pub zoom: f32,
     pub orig_start: usize,
     pub orig_in: usize,
@@ -761,10 +762,20 @@ impl Editor {
                 continue;
             };
             let relative = position - clip.start;
-            let source = clip.source_in + relative;
-            let mut layer = match video.frames.get(source) {
-                Some(cells) => cells.clone(),
-                None => vec![Cell::default(); cols * rows],
+            let mut layer = match &clip.source {
+                crate::video_edit::ClipSource::Video => {
+                    let source = clip.source_in + relative;
+                    match video.frames.get(source) {
+                        Some(cells) => cells.clone(),
+                        None => vec![Cell::default(); cols * rows],
+                    }
+                }
+                crate::video_edit::ClipSource::Text(text) => {
+                    crate::video_edit::text_cells(text, cols, rows)
+                }
+                crate::video_edit::ClipSource::Solid(color) => {
+                    crate::video_edit::solid_cells(*color, cols, rows)
+                }
             };
             let transform = clip.transform_at(relative);
             if !transform.is_identity() {
@@ -1065,6 +1076,137 @@ impl Editor {
         }
     }
 
+    fn overlay_track(&mut self, start: usize, length: usize) -> usize {
+        let Some(timeline) = self.timeline.as_ref() else {
+            return 0;
+        };
+        let top = timeline.tracks.saturating_sub(1);
+        let end = start + length;
+        let occupied = timeline
+            .clips
+            .iter()
+            .any(|clip| clip.track == top && clip.start < end && clip.end() > start);
+        if occupied && timeline.tracks < 8 {
+            self.timeline
+                .as_mut()
+                .map(|timeline| timeline.add_track())
+                .unwrap_or(top)
+        } else {
+            top
+        }
+    }
+
+    pub fn timeline_add_text(&mut self) -> bool {
+        if self.timeline.is_none() {
+            self.status = "Abre un vídeo antes de añadir capas".into();
+            return false;
+        }
+        let start = self.video_frame;
+        let length = 30;
+        let track = self.overlay_track(start, length);
+        let index = self.timeline.as_mut().map(|timeline| {
+            timeline.add_clip(
+                "Texto".into(),
+                crate::video_edit::ClipSource::Text(crate::video_edit::TextLayer::default()),
+                start,
+                length,
+                track,
+            )
+        });
+        if let Some(index) = index {
+            self.timeline_sel = Some(index);
+            let frame = self.video_frame;
+            self.apply_video_frame(frame);
+            self.status = "Capa de texto añadida".into();
+            true
+        } else {
+            false
+        }
+    }
+
+    pub fn timeline_add_solid(&mut self) -> bool {
+        if self.timeline.is_none() {
+            self.status = "Abre un vídeo antes de añadir capas".into();
+            return false;
+        }
+        let start = self.video_frame;
+        let length = 30;
+        let track = self.overlay_track(start, length);
+        let index = self.timeline.as_mut().map(|timeline| {
+            timeline.add_clip(
+                "Sólido".into(),
+                crate::video_edit::ClipSource::Solid([40, 80, 200]),
+                start,
+                length,
+                track,
+            )
+        });
+        if let Some(index) = index {
+            self.timeline_sel = Some(index);
+            let frame = self.video_frame;
+            self.apply_video_frame(frame);
+            self.status = "Capa sólida añadida".into();
+            true
+        } else {
+            false
+        }
+    }
+
+    pub fn clip_source(&self, index: usize) -> Option<crate::video_edit::ClipSource> {
+        self.timeline
+            .as_ref()
+            .and_then(|timeline| timeline.clips.get(index))
+            .map(|clip| clip.source.clone())
+    }
+
+    pub fn clip_text(&self, index: usize) -> Option<crate::video_edit::TextLayer> {
+        match self.clip_source(index)? {
+            crate::video_edit::ClipSource::Text(text) => Some(text),
+            _ => None,
+        }
+    }
+
+    pub fn clip_set_text(
+        &mut self,
+        index: usize,
+        f: impl FnOnce(&mut crate::video_edit::TextLayer),
+    ) {
+        if let Some(clip) = self
+            .timeline
+            .as_mut()
+            .and_then(|timeline| timeline.clips.get_mut(index))
+        {
+            if let crate::video_edit::ClipSource::Text(text) = &mut clip.source {
+                f(text);
+            }
+        }
+        let frame = self.video_frame;
+        self.apply_video_frame(frame);
+        self.status = "Texto actualizado".into();
+    }
+
+    pub fn clip_solid(&self, index: usize) -> Option<Rgb> {
+        match self.clip_source(index)? {
+            crate::video_edit::ClipSource::Solid(color) => Some(color),
+            _ => None,
+        }
+    }
+
+    pub fn clip_set_solid(&mut self, index: usize, color: Rgb) {
+        if let Some(clip) = self
+            .timeline
+            .as_mut()
+            .and_then(|timeline| timeline.clips.get_mut(index))
+        {
+            if let crate::video_edit::ClipSource::Solid(current) = &mut clip.source {
+                *current = color;
+            }
+        }
+        let frame = self.video_frame;
+        self.apply_video_frame(frame);
+        self.status = "Color sólido actualizado".into();
+    }
+
     // ---- Timeline de vídeo -------------------------------------------
 
     pub fn timeline_select(&mut self, index: usize) {
@@ -1132,15 +1274,16 @@ impl Editor {
         self.apply_video_frame(position.min(len.saturating_sub(1)));
     }
 
-    pub fn timeline_drag_to(&mut self, pointer_x: f32) {
+    pub fn timeline_drag_to(&mut self, pointer_x: f32, pointer_y: f32) {
         let Some(drag) = self.timeline_ui_drag.as_ref() else {
             return;
         };
-        let (kind, clip_idx, start_x, left, zoom, orig_start, orig_in, orig_len) = (
+        let (kind, clip_idx, start_x, left, top, zoom, orig_start, orig_in, orig_len) = (
             drag.kind,
             drag.clip,
             drag.start_x,
             drag.left,
+            drag.top,
             drag.zoom.max(1.0),
             drag.orig_start,
             drag.orig_in,
@@ -1185,6 +1328,10 @@ impl Editor {
                 TimelineUiDragKind::Move => {
                     let start = snap_to(orig_start as i32 + delta).max(0);
                     clip.start = start as usize;
+                    let track = ((pointer_y - top) / crate::video_edit::TRACK_ROW_H)
+                        .floor()
+                        .max(0.0) as usize;
+                    clip.track = track.min(timeline.tracks.saturating_sub(1));
                 }
                 TimelineUiDragKind::TrimStart => {
                     let snapped = snap_to(orig_start as i32 + delta);

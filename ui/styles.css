@@ -2469,6 +2469,7 @@ button:focus-visible {
 
 .timeline-toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   padding: 7px 10px 5px;
@@ -2655,4 +2656,31 @@ button:focus-visible {
   padding: 0 7px;
   font-size: 9px;
   letter-spacing: 0.3px;
+}
+
+.tl-clip-src {
+  position: absolute;
+  bottom: 2px;
+  left: 6px;
+  padding: 0 3px;
+  font-size: 8px;
+  line-height: 10px;
+  letter-spacing: 0.4px;
+  color: #0b0b0b;
+  background: #7ec8ff;
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+.text-layer-input {
+  width: 100%;
+  min-height: 54px;
+  padding: 5px 6px;
+  resize: vertical;
+  background: #111;
+  border: 1px solid var(--border-2);
+  border-radius: 3px;
+  color: var(--text);
+  font: inherit;
+  font-size: 11px;
 }

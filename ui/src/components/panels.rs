@@ -792,6 +792,128 @@ fn VideoPanel() -> impl IntoView {
         }
         .into_view()
     };
+    let ctx_src = ctx.clone();
+    let source_panel = move || {
+        let _ = ver.get();
+        let Some(index) = ctx_src.read(|ed| ed.timeline_sel) else {
+            return ().into_view();
+        };
+        let Some(source) = ctx_src.read(|ed| ed.clip_source(index)) else {
+            return ().into_view();
+        };
+        match source {
+            crate::video_edit::ClipSource::Text(text) => {
+                let scale = text.scale.clamp(1, 8) as i32;
+                let fg_index = color_index(Some(text.fg));
+                let bg_index = color_index(text.bg);
+                let ctx_text = ctx_src.clone();
+                let ctx_fg = ctx_src.clone();
+                let ctx_bg = ctx_src.clone();
+                let ctx_scale = ctx_src.clone();
+                let ctx_reset = ctx_src.clone();
+                let set_scale = move |ed: &mut crate::editor::Editor, v: i32| {
+                    ed.clip_set_text(index, |t| t.scale = v.clamp(1, 8) as usize);
+                };
+                view! {
+                    <div class="panel-section">
+                        <div class="section-head">
+                            <span>"Capa de texto"</span>
+                            <span class="section-badge">"TXT"</span>
+                        </div>
+                        <textarea
+                            class="text-layer-input"
+                            rows="3"
+                            prop:value=text.text.clone()
+                            on:input=move |ev| {
+                                let value = event_target_value(&ev);
+                                ctx_text.with(|ed| ed.clip_set_text(index, |t| t.text = value));
+                            }
+                        ></textarea>
+                        <label class="ctl ctl-select" title="Color del texto">
+                            <span class="ctl-label">"Color"</span>
+                            <select on:change=move |ev| {
+                                if let Ok(v) = event_target_value(&ev).parse::<i32>() {
+                                    let color = preset_color(v).unwrap_or([255, 255, 255]);
+                                    ctx_fg.with(|ed| ed.clip_set_text(index, |t| t.fg = color));
+                                }
+                            }>
+                                <option value="1" selected=fg_index == 1>"Negro"</option>
+                                <option value="2" selected=fg_index == 2>"Blanco"</option>
+                                <option value="3" selected=fg_index == 3>"Rojo"</option>
+                                <option value="4" selected=fg_index == 4>"Azul"</option>
+                                <option value="5" selected=fg_index == 5>"Verde"</option>
+                                <option value="6" selected=fg_index == 6>"Gris"</option>
+                            </select>
+                        </label>
+                        <label class="ctl ctl-select" title="Fondo del texto">
+                            <span class="ctl-label">"Fondo"</span>
+                            <select on:change=move |ev| {
+                                if let Ok(v) = event_target_value(&ev).parse::<i32>() {
+                                    let color = preset_color(v);
+                                    ctx_bg.with(|ed| ed.clip_set_text(index, |t| t.bg = color));
+                                }
+                            }>
+                                <option value="0" selected=bg_index == 0>"Transparente"</option>
+                                <option value="1" selected=bg_index == 1>"Negro"</option>
+                                <option value="2" selected=bg_index == 2>"Blanco"</option>
+                                <option value="3" selected=bg_index == 3>"Rojo"</option>
+                                <option value="4" selected=bg_index == 4>"Azul"</option>
+                                <option value="5" selected=bg_index == 5>"Verde"</option>
+                                <option value="6" selected=bg_index == 6>"Gris"</option>
+                            </select>
+                        </label>
+                        <div class="ctl-grid">
+                            {anim_number(&ctx_scale, "Escala", scale, 1, 8, set_scale)}
+                        </div>
+                        <button class="btn small full" on:click=move |_| {
+                            ctx_reset.with(|ed| {
+                                ed.clip_set_text(index, |t| {
+                                    *t = crate::video_edit::TextLayer::default();
+                                });
+                            });
+                        }>"Restablecer texto"</button>
+                        <div class="section-note">
+                            "El texto se centra y se rasteriza sobre la rejilla; la escala agranda los caracteres. Arrástralo en el timeline para moverlo de pista."
+                        </div>
+                    </div>
+                }
+                .into_view()
+            }
+            crate::video_edit::ClipSource::Solid(color) => {
+                let color_index = color_index(Some(color));
+                let ctx_color = ctx_src.clone();
+                view! {
+                    <div class="panel-section">
+                        <div class="section-head">
+                            <span>"Capa sólida"</span>
+                            <span class="section-badge">"SOLID"</span>
+                        </div>
+                        <label class="ctl ctl-select" title="Color de la capa">
+                            <span class="ctl-label">"Color"</span>
+                            <select on:change=move |ev| {
+                                if let Ok(v) = event_target_value(&ev).parse::<i32>() {
+                                    let color = preset_color(v).unwrap_or([0, 0, 0]);
+                                    ctx_color.with(|ed| ed.clip_set_solid(index, color));
+                                }
+                            }>
+                                <option value="1" selected=color_index == 1>"Negro"</option>
+                                <option value="2" selected=color_index == 2>"Blanco"</option>
+                                <option value="3" selected=color_index == 3>"Rojo"</option>
+                                <option value="4" selected=color_index == 4>"Azul"</option>
+                                <option value="5" selected=color_index == 5>"Verde"</option>
+                                <option value="6" selected=color_index == 6>"Gris"</option>
+                            </select>
+                        </label>
+                        <div class="section-note">
+                            "Rellena el fotograma con un color plano. Combínalo con máscara, transformación y efectos como cualquier clip."
+                        </div>
+                    </div>
+                }
+                .into_view()
+            }
+            crate::video_edit::ClipSource::Video => ().into_view(),
+        }
+    };
     let ctx_tf = ctx.clone();
     let transform_panel = move || {
         let _ = ver.get();
@@ -982,6 +1104,7 @@ fn VideoPanel() -> impl IntoView {
                     |ed, v| ed.video_speed = v as f32 / 100.0,
                 )}
             </div>
+            {source_panel}
             {transform_panel}
             {mask_panel}
             {effects_panel}
@@ -1081,6 +1204,31 @@ fn ExportPanel() -> impl IntoView {
                 </div>
             </div>
         </div>
+    }
+}
+
+fn preset_color(index: i32) -> Option<crate::model::Rgb> {
+    match index {
+        1 => Some([0, 0, 0]),
+        2 => Some([255, 255, 255]),
+        3 => Some([200, 40, 40]),
+        4 => Some([40, 80, 200]),
+        5 => Some([40, 160, 90]),
+        6 => Some([110, 110, 110]),
+        _ => None,
+    }
+}
+
+fn color_index(color: Option<crate::model::Rgb>) -> i32 {
+    match color {
+        None => 0,
+        Some([0, 0, 0]) => 1,
+        Some([255, 255, 255]) => 2,
+        Some([200, 40, 40]) => 3,
+        Some([40, 80, 200]) => 4,
+        Some([40, 160, 90]) => 5,
+        Some([110, 110, 110]) => 6,
+        Some(_) => 0,
     }
 }
 

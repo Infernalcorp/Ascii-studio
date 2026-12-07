@@ -126,7 +126,7 @@ fn install_timeline_ui_drag(ctx: Ctx) {
     let ctx_move = ctx.clone();
     window_event_listener(ev::pointermove, move |ev| {
         if ctx_move.read(|ed| ed.timeline_ui_drag.is_some()) {
-            ctx_move.with(|ed| ed.timeline_drag_to(ev.client_x() as f32));
+            ctx_move.with(|ed| ed.timeline_drag_to(ev.client_x() as f32, ev.client_y() as f32));
         }
     });
     let ctx_up = ctx.clone();

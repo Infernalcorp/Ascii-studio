@@ -1,5 +1,28 @@
 # Changelog
 
+## 4.0.0 — «Video Lab · capas»
+
+Cierre del Video Lab: composición por capas sobre un timeline multi-pista.
+
+### Añadido
+
+- **Capas de texto**: se añaden como clips, con texto editable, color, fondo y
+  escala; se rasterizan sobre la rejilla y se componen encima del vídeo.
+- **Capas sólidas**: color plano a pantalla completa, combinable con máscara,
+  transformación y efectos.
+- **Arrastre vertical** de clips entre pistas directamente en el timeline.
+- Botones **T Texto** y **■ Sólido** en la barra del timeline; insignias `TXT` y
+  `SOLID` en el clip.
+- Panel propio de la capa seleccionada (texto o sólido).
+
+### Incluye todo el Video Lab
+
+- 3.5 timeline (clips, cortes, trims, snap, zoom, seek).
+- 3.6 keyframes de transformación (escala no uniforme, rotación, shear, alfa).
+- 3.7 máscaras y fondo sólido por clip.
+- 3.8 efectos GrowIn / Pulse / Dissolve.
+- 3.9 timeline multi-pista con composición de abajo arriba.
+
 ## 3.9.0 — «Video Lab · multi-pista»
 
 ### Añadido

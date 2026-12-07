@@ -4,8 +4,131 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::model::Rgb;
+use crate::model::{Cell, Rgb};
 use crate::scene::{insert_key, remove_key, sample_transform, Transform, TransformKey};
+
+/// Altura de cada fila de pista en el timeline (px). Debe coincidir con la UI.
+pub const TRACK_ROW_H: f32 = 38.0;
+
+/// Capa de texto renderizada como celdas.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct TextLayer {
+    pub text: String,
+    pub fg: Rgb,
+    pub bg: Option<Rgb>,
+    /// Escala en celdas por carácter (1 = normal).
+    pub scale: usize,
+}
+
+impl Default for TextLayer {
+    fn default() -> Self {
+        Self {
+            text: "TEXTO".into(),
+            fg: [255, 255, 255],
+            bg: None,
+            scale: 2,
+        }
+    }
+}
+
+/// Origen de un clip del timeline.
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+pub enum ClipSource {
+    #[default]
+    Video,
+    Text(TextLayer),
+    Solid(Rgb),
+}
+
+impl ClipSource {
+    pub fn is_video(&self) -> bool {
+        matches!(self, ClipSource::Video)
+    }
+
+    pub fn label(&self) -> &'static str {
+        match self {
+            ClipSource::Video => "Vídeo",
+            ClipSource::Text(_) => "Texto",
+            ClipSource::Solid(_) => "Sólido",
+        }
+    }
+
+    pub fn short(&self) -> &'static str {
+        match self {
+            ClipSource::Video => "",
+            ClipSource::Text(_) => "TXT",
+            ClipSource::Solid(_) => "SOLID",
+        }
+    }
+}
+
+/// Rasteriza texto en una rejilla de celdas (escala por bloques).
+pub fn text_cells(layer: &TextLayer, cols: usize, rows: usize) -> Vec<Cell> {
+    if cols == 0 || rows == 0 {
+        return Vec::new();
+    }
+    let scale = layer.scale.clamp(1, 8);
+    let small_cols = (cols / scale).max(1);
+    let small_rows = (rows / scale).max(1);
+    let mut small = vec![Cell::default(); small_cols * small_rows];
+    let lines: Vec<&str> = if layer.text.is_empty() {
+        vec![""]
+    } else {
+        layer.text.lines().collect()
+    };
+    let start_row = small_rows.saturating_sub(lines.len()) / 2;
+    for (line_index, line) in lines.iter().enumerate() {
+        let row = start_row + line_index;
+        if row >= small_rows {
+            break;
+        }
+        let chars: Vec<char> = line.chars().collect();
+        let start_col = small_cols.saturating_sub(chars.len()) / 2;
+        for (char_index, ch) in chars.iter().enumerate() {
+            let col = start_col + char_index;
+            if col >= small_cols {
+                break;
+            }
+            if *ch == ' ' {
+                continue;
+            }
+            small[row * small_cols + col] = Cell {
+                ch: *ch,
+                fg: layer.fg,
+                bg: layer.bg.unwrap_or([0, 0, 0]),
+                a: 255,
+                ba: if layer.bg.is_some() { 255 } else { 0 },
+            };
+        }
+    }
+    if scale == 1 {
+        return small;
+    }
+    let mut full = vec![Cell::default(); cols * rows];
+    for y in 0..rows {
+        for x in 0..cols {
+            let sx = (x / scale).min(small_cols - 1);
+            let sy = (y / scale).min(small_rows - 1);
+            full[y * cols + x] = small[sy * small_cols + sx];
+        }
+    }
+    full
+}
+
+/// Rellena la rejilla con un color sólido.
+pub fn solid_cells(color: Rgb, cols: usize, rows: usize) -> Vec<Cell> {
+    vec![
+        Cell {
+            ch: ' ',
+            fg: color,
+            bg: color,
+            // a > 0 para que las transformaciones conserven la celda.
+            a: 1,
+            ba: 255,
+        };
+        cols * rows
+    ]
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum MaskShape {
@@ -238,6 +361,9 @@ pub struct TimelineClip {
     /// Pista del timeline (0 = base, mayor = encima).
     #[serde(default)]
     pub track: usize,
+    /// Origen del clip: vídeo importado, texto o color sólido.
+    #[serde(default)]
+    pub source: ClipSource,
 }
 
 impl TimelineClip {
@@ -300,6 +426,7 @@ impl Timeline {
                 bg: None,
                 effect: ClipEffect::default(),
                 track: 0,
+                source: ClipSource::Video,
             }],
             next_id: 2,
             snap: true,
@@ -353,6 +480,36 @@ impl Timeline {
             }
             _ => false,
         }
+    }
+
+    /// Añade un clip (texto, sólido o vídeo) y devuelve su índice.
+    pub fn add_clip(
+        &mut self,
+        name: String,
+        source: ClipSource,
+        start: usize,
+        length: usize,
+        track: usize,
+    ) -> usize {
+        let length = length.max(1);
+        let id = self.next_id;
+        self.next_id += 1;
+        let track = track.min(self.tracks.saturating_sub(1));
+        self.clips.push(TimelineClip {
+            id,
+            name,
+            start,
+            source_in: 0,
+            length,
+            source_len: 300,
+            transform: Vec::new(),
+            mask: ClipMask::default(),
+            bg: None,
+            effect: ClipEffect::default(),
+            track,
+            source,
+        });
+        self.clips.len() - 1
     }
 
     /// Divide el clip que contiene `position` (sin incluir sus bordes).
@@ -411,18 +568,27 @@ impl Timeline {
     /// Recorta el borde izquierdo `delta` fotogramas.
     pub fn trim_start(&mut self, index: usize, delta: i32) {
         if let Some(clip) = self.clips.get_mut(index) {
+            let is_video = clip.source.is_video();
             let max_delta = clip.length.saturating_sub(1) as i32;
-            let min_delta = -(clip.source_in as i32);
+            let min_delta = if is_video {
+                -(clip.source_in as i32)
+            } else {
+                -(clip.start as i32)
+            };
             let delta = delta.clamp(min_delta, max_delta);
             if delta >= 0 {
                 let d = delta as usize;
                 clip.start += d;
-                clip.source_in += d;
+                if is_video {
+                    clip.source_in += d;
+                }
                 clip.length -= d;
             } else {
                 let d = (-delta) as usize;
                 clip.start = clip.start.saturating_sub(d);
-                clip.source_in -= d;
+                if is_video {
+                    clip.source_in -= d;
+                }
                 clip.length += d;
             }
         }
@@ -431,7 +597,11 @@ impl Timeline {
     /// Recorta/estira el borde derecho `delta` fotogramas.
     pub fn trim_end(&mut self, index: usize, delta: i32) {
         if let Some(clip) = self.clips.get_mut(index) {
-            let max_len = clip.source_len.saturating_sub(clip.source_in).max(1);
+            let max_len = if clip.source.is_video() {
+                clip.source_len.saturating_sub(clip.source_in).max(1)
+            } else {
+                300
+            };
             let next = (clip.length as i32 + delta).clamp(1, max_len as i32) as usize;
             clip.length = next;
         }

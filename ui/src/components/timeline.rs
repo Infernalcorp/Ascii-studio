@@ -40,6 +40,7 @@ pub fn TimelineBar() -> impl IntoView {
                                         .collect::<Vec<_>>(),
                                     clip.effect.kind.short().to_string(),
                                     clip.track,
+                                    clip.source.short().to_string(),
                                 )
                             })
                             .collect::<Vec<_>>(),
@@ -56,7 +57,7 @@ pub fn TimelineBar() -> impl IntoView {
         else {
             return ().into_view();
         };
-        const ROW_H: f32 = 38.0;
+        const ROW_H: f32 = crate::video_edit::TRACK_ROW_H;
         let strip_height = tracks as f32 * ROW_H;
 
         let width = (len.max(1) as f32 * zoom).max(240.0);
@@ -84,7 +85,7 @@ pub fn TimelineBar() -> impl IntoView {
             .iter()
             .enumerate()
             .map(
-                |(index, (name, start, length, source_in, _source_len, key_frames, fx, track))| {
+                |(index, (name, start, length, source_in, _source_len, key_frames, fx, track, src_kind))| {
                     let left = *start as f32 * zoom;
                     let clip_width = (*length as f32 * zoom).max(8.0);
                     let top = *track as f32 * ROW_H + 3.0;
@@ -111,12 +112,14 @@ pub fn TimelineBar() -> impl IntoView {
                                  pointer_x: f32,
                                  ed: &mut crate::editor::Editor| {
                     let rect = strip_rect();
-                    let left = rect.map(|r| r.left() as f32).unwrap_or(0.0);
+                    let left = rect.as_ref().map(|r| r.left() as f32).unwrap_or(0.0);
+                    let top = rect.as_ref().map(|r| r.top() as f32).unwrap_or(0.0);
                     ed.timeline_ui_drag = Some(TimelineUiDrag {
                         kind,
                         clip: Some(index),
                         start_x: pointer_x,
                         left,
+                        top,
                         zoom: ed.timeline_zoom,
                         orig_start: start,
                         orig_in: source_in,
@@ -139,6 +142,9 @@ pub fn TimelineBar() -> impl IntoView {
                         }
                     >
                         <span class="tl-clip-name">{name}</span>
+                        {(!src_kind.is_empty()).then(|| view! {
+                            <span class="tl-clip-src" title="Tipo de clip">{src_kind.clone()}</span>
+                        })}
                         {markers}
                         {(!fx.is_empty()).then(|| view! {
                             <span class="tl-clip-fx" title="Efecto dinámico activo">{fx.clone()}</span>
@@ -182,6 +188,8 @@ pub fn TimelineBar() -> impl IntoView {
         let ctx_zoom_in = ctx_data.clone();
         let ctx_zoom_out = ctx_data.clone();
         let ctx_add_track = ctx_data.clone();
+        let ctx_add_text = ctx_data.clone();
+        let ctx_add_solid = ctx_data.clone();
 
         view! {
             <div class="timeline-bar">
@@ -236,6 +244,24 @@ pub fn TimelineBar() -> impl IntoView {
                             });
                         }
                     >"+ Pista"</button>
+                    <button
+                        class="tl-btn tl-btn-wide"
+                        title="Añadir una capa de texto encima"
+                        on:click=move |_| {
+                            ctx_add_text.with(|ed| {
+                                ed.timeline_add_text();
+                            });
+                        }
+                    >"T Texto"</button>
+                    <button
+                        class="tl-btn tl-btn-wide"
+                        title="Añadir una capa de color sólido"
+                        on:click=move |_| {
+                            ctx_add_solid.with(|ed| {
+                                ed.timeline_add_solid();
+                            });
+                        }
+                    >"■ Sólido"</button>
                     <div class="tl-spacer"></div>
                     <span class="tl-counter">{format!("{} / {}", frame + 1, len.max(1))}</span>
                     <button class="tl-btn" title="Alejar timeline" on:click=move |_| {
@@ -264,6 +290,7 @@ pub fn TimelineBar() -> impl IntoView {
                                     clip: None,
                                     start_x: ev.client_x() as f32,
                                     left,
+                                    top: 0.0,
                                     zoom: ed.timeline_zoom,
                                     orig_start: 0,
                                     orig_in: 0,
@@ -290,6 +317,7 @@ pub fn TimelineBar() -> impl IntoView {
                                     clip: None,
                                     start_x: ev.client_x() as f32,
                                     left,
+                                    top: 0.0,
                                     zoom: ed.timeline_zoom,
                                     orig_start: 0,
                                     orig_in: 0,

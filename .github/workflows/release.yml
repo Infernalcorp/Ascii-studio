@@ -14,7 +14,7 @@ on:
       version:
         description: "Versión X.Y.Z"
         required: true
-        default: "3.9.0"
+        default: "4.0.0"
 
 permissions:
   contents: write
@@ -97,6 +97,14 @@ jobs:
             calibrado, capas, selección por objeto, animación por objetos con
             glifos que rotan y se mezclan, assets integrados y exportación a PNG,
             TXT, SVG, HTML, ANSI, GIF y WebM.
+
+            ### Novedades de la 4.0 «Video Lab · capas»
+
+            - **Capas de texto** (texto, color, fondo, escala) y **capas sólidas**
+              en el timeline multi-pista.
+            - **Arrastre vertical** de clips entre pistas.
+            - Cierre del Video Lab: timeline, transformaciones, máscaras,
+              efectos y composición por capas.
 
             ### Novedades de la 3.9 «Video Lab · multi-pista»
 
