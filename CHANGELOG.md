@@ -1,5 +1,36 @@
 # Changelog
 
+## 4.1.0 — «Auditoría y pulido»
+
+Auditoría completa de la interfaz: cada menú, botón y herramienta probado de
+principio a fin.
+
+### Corregido
+
+- **GIF de vídeo y animación ya no bloquea la UI**: se genera por lotes con
+  progreso (`Generando GIF… n/total`) y la ventana sigue respondiendo.
+- **Cerrar animación**: nuevo comando y botón para salir del modo animación.
+  Abrir un vídeo, una imagen o un documento nuevo también sale de animación.
+- El timeline de vídeo se oculta en modo animación (antes se mostraba vacío y
+  confundía).
+- Errores de consola al usar los menús (closure destruida al re-renderizar).
+- Los nombres de archivo exportados ya no empiezan por guion o espacio.
+
+### Deduplicado
+
+- **Archivo**: solo acciones de archivo (nuevo, abrir, guardar).
+- **Edición**: sin duplicados de selección ni de copiar ASCII.
+- **Vídeo**: solo transporte y GIF; se quitó «Abrir vídeo» duplicado.
+- **Exportar**: sin «Guardar proyecto» duplicado.
+- **Paneles Vídeo/Animación**: sin botones de reproducción duplicados; el
+  transporte vive en la barra del timeline y en Espacio.
+
+### Feedback
+
+- Subir/bajar capa, reglas, damero, visibilidad, bloqueo e intercambio de
+  colores ahora informan en la barra de estado cuando no hay cambio o cuando
+  la acción se aplica.
+
 ## 4.0.0 — «Video Lab · capas»
 
 Cierre del Video Lab: composición por capas sobre un timeline multi-pista.

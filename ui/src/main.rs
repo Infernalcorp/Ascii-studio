@@ -430,7 +430,10 @@ fn install_keyboard(ctx: Ctx) {
                 });
             }
             "x" => {
-                ctx_key.with(|ed| std::mem::swap(&mut ed.opts.fg, &mut ed.opts.bg));
+                ctx_key.with(|ed| {
+                    std::mem::swap(&mut ed.opts.fg, &mut ed.opts.bg);
+                    ed.status = "Colores intercambiados".into();
+                });
             }
             "+" | "=" => actions::exec(&ctx_key, actions::Command::ZoomIn),
             "-" => actions::exec(&ctx_key, actions::Command::ZoomOut),

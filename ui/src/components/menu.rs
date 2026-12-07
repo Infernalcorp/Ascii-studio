@@ -6,10 +6,21 @@ use crate::actions::{self, Command};
 use crate::components::{icon, sep};
 use crate::editor::{Ctx, Editor};
 
+fn close_menu(ctx: &Ctx) {
+    if let Some(open) = use_context::<RwSignal<Option<&'static str>>>() {
+        open.set(None);
+    }
+    ctx.with(|ed| ed.menu_open = false);
+}
+
 fn item(ctx: &Ctx, label: &'static str, key: &'static str, cmd: Command) -> View {
     let ctx = ctx.clone();
+    let ctx_close = ctx.clone();
     view! {
-        <button class="menu-item" on:click=move |_| actions::exec(&ctx, cmd)>
+        <button class="menu-item" on:click=move |_| {
+            actions::exec(&ctx, cmd);
+            close_menu(&ctx_close);
+        }>
             <span class="mi-check"></span>
             <span class="mi-label">{label}</span>
             <span class="mi-key">{key}</span>
@@ -27,6 +38,7 @@ fn check_item(
 ) -> View {
     let ctx2 = ctx.clone();
     let ctx3 = ctx.clone();
+    let ctx_close = ctx.clone();
     let check = move || {
         let _ = ctx3.ver.get();
         if ctx3.read(is_on) {
@@ -36,7 +48,10 @@ fn check_item(
         }
     };
     view! {
-        <button class="menu-item" on:click=move |_| actions::exec(&ctx2, cmd)>
+        <button class="menu-item" on:click=move |_| {
+            actions::exec(&ctx2, cmd);
+            close_menu(&ctx_close);
+        }>
             <span class="mi-check">{check}</span>
             <span class="mi-label">{label}</span>
             <span class="mi-key">{key}</span>
@@ -49,7 +64,6 @@ fn menu_root(name: &'static str, open: RwSignal<Option<&'static str>>, items: Ve
     let ctx = use_context::<Ctx>().expect("ctx");
     let ctx_enter = ctx.clone();
     let ctx_menu = ctx.clone();
-    let ctx_close = ctx.clone();
     view! {
         <div
             class="menu"
@@ -75,10 +89,7 @@ fn menu_root(name: &'static str, open: RwSignal<Option<&'static str>>, items: Ve
             >
                 {name}
             </button>
-            <div class="dropdown" class:hidden=move || open.get() != Some(name) on:click=move |_| {
-                open.set(None);
-                ctx_close.with(|ed| ed.menu_open = false);
-            }>{items}</div>
+            <div class="dropdown" class:hidden=move || open.get() != Some(name)>{items}</div>
         </div>
     }
     .into_view()
@@ -88,6 +99,7 @@ fn menu_root(name: &'static str, open: RwSignal<Option<&'static str>>, items: Ve
 pub fn MenuBar() -> impl IntoView {
     let ctx = use_context::<Ctx>().expect("ctx");
     let open = create_rw_signal::<Option<&'static str>>(None);
+    provide_context(open);
     let ctx_esc = ctx.clone();
     let ctx_leave = ctx.clone();
     let open_esc = open;
@@ -116,18 +128,6 @@ pub fn MenuBar() -> impl IntoView {
             "Ctrl+S",
             Command::SaveProject,
         ),
-        item(
-            &ctx_file,
-            "Ajustes de importación…",
-            "",
-            Command::ImportSettings,
-        ),
-        sep(),
-        item(&ctx_file, "Exportar PNG", "Ctrl+E", Command::ExportPng),
-        item(&ctx_file, "Exportar TXT", "", Command::ExportTxt),
-        item(&ctx_file, "Exportar HTML", "", Command::ExportHtml),
-        sep(),
-        item(&ctx_file, "Tamaño del lienzo…", "", Command::ResizeCanvas),
     ];
 
     let ctx_edit = ctx.clone();
@@ -138,16 +138,8 @@ pub fn MenuBar() -> impl IntoView {
         item(&ctx_edit, "Cortar", "Ctrl+X", Command::Cut),
         item(&ctx_edit, "Copiar", "Ctrl+C", Command::Copy),
         item(&ctx_edit, "Pegar como capa", "Ctrl+V", Command::Paste),
-        item(
-            &ctx_edit,
-            "Copiar ASCII",
-            "Ctrl+Shift+C",
-            Command::CopyAscii,
-        ),
         sep(),
         item(&ctx_edit, "Borrar selección", "Supr", Command::Delete),
-        item(&ctx_edit, "Seleccionar todo", "Ctrl+A", Command::SelectAll),
-        item(&ctx_edit, "Deseleccionar", "Ctrl+D", Command::Deselect),
     ];
 
     let ctx_img = ctx.clone();
@@ -238,12 +230,10 @@ pub fn MenuBar() -> impl IntoView {
 
     let ctx_video = ctx.clone();
     let video_items = vec![
-        item(&ctx_video, "Abrir vídeo…", "", Command::OpenVideo),
-        sep(),
         item(
             &ctx_video,
             "Reproducir / Pausar",
-            "",
+            "Espacio",
             Command::VideoPlayPause,
         ),
         item(&ctx_video, "Detener", "", Command::VideoStop),
@@ -280,6 +270,7 @@ pub fn MenuBar() -> impl IntoView {
         sep(),
         item(&ctx_anim, "Reproducir / Pausar", "", Command::AnimPlayPause),
         item(&ctx_anim, "Detener", "", Command::AnimStop),
+        item(&ctx_anim, "Cerrar animación", "", Command::AnimExit),
         sep(),
         item(
             &ctx_anim,
@@ -312,6 +303,7 @@ pub fn MenuBar() -> impl IntoView {
         item(&ctx_exp, "HTML coloreado", "", Command::ExportHtml),
         item(&ctx_exp, "SVG vectorial", "", Command::ExportSvg),
         item(&ctx_exp, "ANSI para terminal", "", Command::ExportAnsi),
+        sep(),
         item(&ctx_exp, "GIF animado (vídeo)", "", Command::VideoExportGif),
         item(
             &ctx_exp,
@@ -326,12 +318,6 @@ pub fn MenuBar() -> impl IntoView {
             Command::AnimExportWebm,
         ),
         sep(),
-        item(
-            &ctx_exp,
-            "Proyecto .ascs.json",
-            "Ctrl+S",
-            Command::SaveProject,
-        ),
         item(
             &ctx_exp,
             "Copiar ASCII al portapapeles",

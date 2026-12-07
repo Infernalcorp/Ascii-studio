@@ -692,6 +692,9 @@ impl Editor {
         }
         self.modal = Modal::None;
         self.show_welcome = false;
+        self.anim = None;
+        self.anim_playing = false;
+        self.anim_sel_obj = None;
         self.status = if converted.removed > 0 {
             format!(
                 "Importado {}x{} celdas · fondo eliminado en {} celdas",
@@ -724,6 +727,9 @@ impl Editor {
         self.video_frame = 0;
         self.video_playing = false;
         self.video_play_token = self.video_play_token.wrapping_add(1);
+        self.anim = None;
+        self.anim_playing = false;
+        self.anim_sel_obj = None;
         self.timeline = Some(Timeline::new(&name, source_frames));
         self.timeline_sel = Some(0);
         self.timeline_zoom = 8.0;
@@ -1369,6 +1375,26 @@ impl Editor {
 
     pub fn anim_len(&self) -> usize {
         self.anim.as_ref().map(|a| a.len()).unwrap_or(0)
+    }
+
+    /// Sale del modo animación y vuelve al vídeo/documento cuando sea posible.
+    pub fn anim_exit(&mut self) {
+        if self.anim.is_none() {
+            self.status = "No hay animación activa".into();
+            return;
+        }
+        self.anim = None;
+        self.anim_playing = false;
+        self.anim_play_token = self.anim_play_token.wrapping_add(1);
+        self.anim_sel_obj = None;
+        if self.video.is_some() {
+            let frame = self.video_frame;
+            self.apply_video_frame(frame);
+            self.panel = PanelTab::Video;
+        } else {
+            self.panel = PanelTab::Layers;
+        }
+        self.status = "Animación cerrada".into();
     }
 
     /// Crea un proyecto de animación vacío con el tamaño del documento actual.
@@ -2276,6 +2302,9 @@ impl Editor {
         };
         doc.bg = self.import.bg;
         self.doc = doc;
+        self.anim = None;
+        self.anim_playing = false;
+        self.anim_sel_obj = None;
         self.selection.reset(self.doc.width, self.doc.height);
         self.show_welcome = false;
         self.status = "Documento nuevo".into();

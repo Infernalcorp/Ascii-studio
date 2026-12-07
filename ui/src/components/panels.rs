@@ -583,10 +583,6 @@ fn VideoPanel() -> impl IntoView {
     let speed_index = (speed_now * 100.0).round() as i32;
 
     let ctx_open = ctx.clone();
-    let ctx_toggle = ctx.clone();
-    let ctx_label = ctx.clone();
-    let ctx_label_text = ctx.clone();
-    let ctx_stop = ctx.clone();
     let ctx_gif = ctx.clone();
     let ctx_seek = ctx.clone();
 
@@ -1061,21 +1057,8 @@ fn VideoPanel() -> impl IntoView {
             </div>
             <div class="panel-section">
                 <div class="section-head"><span>"Reproducción"</span></div>
-                <div class="export-grid">
-                    <button class="btn small" on:click=move |_| actions::exec(&ctx_toggle, Command::VideoPlayPause)>
-                        {move || {
-                            let _ = ver.get();
-                            if ctx_label.read(|ed| ed.video_playing) { icon("pause") } else { icon("play") }
-                        }}
-                        <span>{move || {
-                            let _ = ver.get();
-                            if ctx_label_text.read(|ed| ed.video_playing) { "Pausar" } else { "Reproducir" }
-                        }}</span>
-                    </button>
-                    <button class="btn small" on:click=move |_| actions::exec(&ctx_stop, Command::VideoStop)>
-                        {icon("stop")}
-                        <span>"Detener"</span>
-                    </button>
+                <div class="section-note">
+                    "Usa Espacio o los botones de la barra del timeline para reproducir, pausar y detener."
                 </div>
                 <label class="ctl ctl-slider" title="Fotograma">
                     <span class="ctl-label">"Fotograma"</span>
@@ -1371,9 +1354,6 @@ fn AnimEditor() -> impl IntoView {
     let fps_now = ctx.read(|ed| ed.anim.as_ref().map(|a| a.fps.round() as i32).unwrap_or(10));
     let frames_now = ctx.read(|ed| ed.anim_len() as i32);
 
-    let ctx_toggle = ctx.clone();
-    let ctx_stop = ctx.clone();
-    let ctx_label = ctx.clone();
     let ctx_seek = ctx.clone();
 
     let ctx_rows = ctx.clone();
@@ -1643,6 +1623,7 @@ fn AnimEditor() -> impl IntoView {
 
     let ctx_gif = ctx.clone();
     let ctx_webm = ctx.clone();
+    let ctx_exit = ctx.clone();
     let ctx_export_state = ctx.clone();
     let ctx_export_state2 = ctx.clone();
     let ctx_from_sel = ctx.clone();
@@ -1652,16 +1633,8 @@ fn AnimEditor() -> impl IntoView {
     view! {
         <div class="panel-section">
             <div class="section-head"><span>"Reproducción"</span></div>
-            <div class="export-grid">
-                <button class="btn small" title="Reproducir o pausar" on:click=move |_| actions::exec(&ctx_toggle, Command::AnimPlayPause)>
-                    {move || {
-                        let _ = ver.get();
-                        if ctx_label.read(|ed| ed.anim_playing) { icon("pause") } else { icon("play") }
-                    }}
-                </button>
-                <button class="btn small" title="Detener y volver al fotograma 0" on:click=move |_| actions::exec(&ctx_stop, Command::AnimStop)>
-                    {icon("stop")}
-                </button>
+            <div class="section-note">
+                "Usa Espacio o los botones de la barra del timeline para reproducir, pausar y detener."
             </div>
             <label class="ctl ctl-slider" title="Fotograma">
                 <span class="ctl-label">"Frame"</span>
@@ -1761,6 +1734,9 @@ fn AnimEditor() -> impl IntoView {
             <div class="section-note">
                 "El WebM se graba en tiempo real desde el canvas; dura lo que tardes en reproducir la animación."
             </div>
+            <button class="btn full" on:click=move |_| actions::exec(&ctx_exit, Command::AnimExit)>
+                <span>"Cerrar animación"</span>
+            </button>
         </div>
     }
 }

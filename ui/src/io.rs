@@ -655,7 +655,7 @@ pub fn safe_name(name: &str) -> String {
             }
         })
         .collect();
-    let trimmed = cleaned.trim();
+    let trimmed = cleaned.trim_matches(|c: char| c.is_whitespace() || c == '-' || c == '_');
     if trimmed.is_empty() {
         "ascii-studio".into()
     } else {
@@ -902,6 +902,206 @@ pub fn export_gif(ed: &Editor) -> Result<String, String> {
     let name = format!("{}.gif", safe_name(&clip.name));
     download_bytes(&name, "image/gif", &out);
     Ok(name)
+}
+
+/// Escritor compartido para que el GIF se pueda generar por lotes sin bloquear
+/// la interfaz: el encoder escribe en este buffer propiedad de un `Rc`.
+struct GifSink(Rc<RefCell<Vec<u8>>>);
+
+impl std::io::Write for GifSink {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        self.0.borrow_mut().extend_from_slice(buf);
+        Ok(buf.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+/// Exporta el GIF del vídeo por lotes, cediendo el hilo entre fotogramas para
+/// que la UI siga respondiendo y muestre el progreso.
+pub fn export_gif_async(
+    ed: Rc<RefCell<Editor>>,
+    mut progress: impl FnMut(usize, usize) + 'static,
+    cb: impl FnOnce(Result<String, String>) + 'static,
+) {
+    wasm_bindgen_futures::spawn_local(async move {
+        let result = export_gif_task(ed, &mut progress).await;
+        cb(result);
+    });
+}
+
+async fn export_gif_task(
+    ed: Rc<RefCell<Editor>>,
+    progress: &mut impl FnMut(usize, usize),
+) -> Result<String, String> {
+    let (frames_len, width, height, delay, scale, name) = {
+        let ed = ed.borrow();
+        let clip = ed.video.as_ref().ok_or("No hay vídeo cargado")?;
+        let frames_len = ed.video_len();
+        if frames_len == 0 {
+            return Err("El vídeo no tiene fotogramas".into());
+        }
+        let base_w = clip.cols * engine::GW;
+        let scale = (560usize / base_w.max(1)).clamp(1, 2) as u32;
+        let width = (base_w * scale as usize).max(1) as u16;
+        let height = (clip.rows * engine::GH * scale as usize).max(1) as u16;
+        let delay = ((100.0 / clip.fps.max(1.0)).round() as u16).max(2);
+        (
+            frames_len,
+            width,
+            height,
+            delay,
+            scale,
+            safe_name(&clip.name),
+        )
+    };
+
+    let sink = Rc::new(RefCell::new(Vec::<u8>::new()));
+    {
+        let mut encoder = gif::Encoder::new(GifSink(sink.clone()), width, height, &[])
+            .map_err(|e| format!("GIF: {e}"))?;
+        encoder
+            .set_repeat(gif::Repeat::Infinite)
+            .map_err(|e| format!("GIF: {e}"))?;
+        for index in 0..frames_len {
+            let canvas = {
+                let ed = ed.borrow();
+                ed.video_cells_at(index).and_then(|(cells, cols, rows)| {
+                    let mut doc = Doc::new(cols, rows);
+                    doc.bg = ed.import.bg;
+                    if let Some(layer) = doc.active_layer_mut() {
+                        layer.cells = cells;
+                    }
+                    crate::render::render_doc_canvas(&doc, scale, false)
+                })
+            };
+            if let Some(canvas) = canvas {
+                let ctx = canvas
+                    .get_context("2d")
+                    .ok()
+                    .flatten()
+                    .and_then(|c| c.dyn_into::<CanvasRenderingContext2d>().ok())
+                    .ok_or("No hay contexto 2D")?;
+                let data = ctx
+                    .get_image_data(0.0, 0.0, width as f64, height as f64)
+                    .map_err(|_| "No se pudieron leer los píxeles del GIF".to_string())?;
+                let mut rgba = data.data();
+                let mut frame = gif::Frame::from_rgba_speed(width, height, &mut rgba, 30);
+                frame.delay = delay;
+                encoder
+                    .write_frame(&frame)
+                    .map_err(|e| format!("GIF: {e}"))?;
+            }
+            if index % 2 == 0 {
+                gloo_timers::future::TimeoutFuture::new(0).await;
+            }
+            if index % 10 == 0 {
+                progress(index + 1, frames_len);
+            }
+        }
+    }
+
+    let bytes = sink.borrow().clone();
+    let file = format!("{name}.gif");
+    download_bytes(&file, "image/gif", &bytes);
+    Ok(file)
+}
+
+/// Versión por lotes del GIF de animación.
+pub fn export_anim_gif_async(
+    ed: Rc<RefCell<Editor>>,
+    mut progress: impl FnMut(usize, usize) + 'static,
+    cb: impl FnOnce(Result<String, String>) + 'static,
+) {
+    wasm_bindgen_futures::spawn_local(async move {
+        let result = export_anim_gif_task(ed, &mut progress).await;
+        cb(result);
+    });
+}
+
+async fn export_anim_gif_task(
+    ed: Rc<RefCell<Editor>>,
+    progress: &mut impl FnMut(usize, usize),
+) -> Result<String, String> {
+    let (frames_len, cols, rows, width, height, delay, scale, name) = {
+        let ed = ed.borrow();
+        let anim = ed.anim.as_ref().ok_or("No hay proyecto de animación")?;
+        if anim.objects.is_empty() {
+            return Err("Añade al menos un objeto a la animación".into());
+        }
+        if anim.len() > 300 {
+            return Err("Máximo 300 fotogramas para GIF; baja la duración".into());
+        }
+        let base_w = anim.cols * engine::GW;
+        let scale = (620usize / base_w.max(1)).clamp(1, 3) as u32;
+        let width = (base_w * scale as usize).max(1) as u16;
+        let height = (anim.rows * engine::GH * scale as usize).max(1) as u16;
+        let delay = ((100.0 / anim.fps.max(1.0)).round() as u16).max(2);
+        (
+            anim.len(),
+            anim.cols,
+            anim.rows,
+            width,
+            height,
+            delay,
+            scale,
+            safe_name(&anim.name),
+        )
+    };
+
+    let sink = Rc::new(RefCell::new(Vec::<u8>::new()));
+    {
+        let mut encoder = gif::Encoder::new(GifSink(sink.clone()), width, height, &[])
+            .map_err(|e| format!("GIF: {e}"))?;
+        encoder
+            .set_repeat(gif::Repeat::Infinite)
+            .map_err(|e| format!("GIF: {e}"))?;
+        for index in 0..frames_len {
+            let (cells, bg) = {
+                let ed = ed.borrow();
+                match ed.anim.as_ref() {
+                    Some(anim) => (anim.compose(index), anim.bg),
+                    None => return Err("No hay proyecto de animación".into()),
+                }
+            };
+            let mut doc = Doc::new(cols, rows);
+            doc.bg = bg;
+            if let Some(layer) = doc.active_layer_mut() {
+                layer.cells = cells;
+            }
+            let Some(canvas) = crate::render::render_doc_canvas(&doc, scale, false) else {
+                continue;
+            };
+            let ctx = canvas
+                .get_context("2d")
+                .ok()
+                .flatten()
+                .and_then(|c| c.dyn_into::<CanvasRenderingContext2d>().ok())
+                .ok_or("No hay contexto 2D")?;
+            let data = ctx
+                .get_image_data(0.0, 0.0, width as f64, height as f64)
+                .map_err(|_| "No se pudieron leer los píxeles del GIF".to_string())?;
+            let mut rgba = data.data();
+            let mut frame = gif::Frame::from_rgba_speed(width, height, &mut rgba, 30);
+            frame.delay = delay;
+            encoder
+                .write_frame(&frame)
+                .map_err(|e| format!("GIF: {e}"))?;
+            if index % 2 == 0 {
+                gloo_timers::future::TimeoutFuture::new(0).await;
+            }
+            if index % 10 == 0 {
+                progress(index + 1, frames_len);
+            }
+        }
+    }
+
+    let bytes = sink.borrow().clone();
+    let file = format!("{name}.gif");
+    download_bytes(&file, "image/gif", &bytes);
+    Ok(file)
 }
 
 /// Exporta toda la animación (objetos + glifos) como GIF.

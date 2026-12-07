@@ -29,6 +29,7 @@ pub enum Command {
     AnimDemo,
     AnimPlayPause,
     AnimStop,
+    AnimExit,
     AnimExportGif,
     AnimExportWebm,
     AnimAsset(usize),
@@ -128,19 +129,21 @@ pub fn exec(ctx: &Ctx, cmd: Command) {
                 ed.pause_video();
                 ed.status = "Generando GIF animado…".into();
             });
-            let ctx2 = ctx.clone();
-            leptos::set_timeout(
-                move || {
-                    let result = {
-                        let ed = ctx2.ed.borrow();
-                        io::export_gif(&ed)
-                    };
-                    ctx2.with(|ed| match result {
+            let ctx_progress = ctx.clone();
+            let ctx_done = ctx.clone();
+            io::export_gif_async(
+                ctx.ed.clone(),
+                move |done, total| {
+                    ctx_progress.with(|ed| {
+                        ed.status = format!("Generando GIF… {done}/{total}");
+                    });
+                },
+                move |result| {
+                    ctx_done.with(|ed| match result {
                         Ok(name) => ed.status = format!("GIF exportado: {name}"),
                         Err(e) => ed.status = format!("GIF: {e}"),
                     });
                 },
-                std::time::Duration::from_millis(80),
             );
         }
         Command::AnimStart => {
@@ -184,6 +187,10 @@ pub fn exec(ctx: &Ctx, cmd: Command) {
                 ed.status = "Animación detenida".into();
             });
         }
+        Command::AnimExit => {
+            ctx.ed.borrow_mut().anim_exit();
+            ctx.fit();
+        }
         Command::AnimExportGif => {
             if ctx.read(|ed| ed.anim.is_none()) {
                 ctx.with(|ed| ed.status = "Crea un proyecto de animación primero".into());
@@ -193,19 +200,21 @@ pub fn exec(ctx: &Ctx, cmd: Command) {
                 ed.pause_anim();
                 ed.status = "Generando GIF animado…".into();
             });
-            let ctx2 = ctx.clone();
-            leptos::set_timeout(
-                move || {
-                    let result = {
-                        let ed = ctx2.ed.borrow();
-                        io::export_anim_gif(&ed)
-                    };
-                    ctx2.with(|ed| match result {
+            let ctx_progress = ctx.clone();
+            let ctx_done = ctx.clone();
+            io::export_anim_gif_async(
+                ctx.ed.clone(),
+                move |done, total| {
+                    ctx_progress.with(|ed| {
+                        ed.status = format!("Generando GIF… {done}/{total}");
+                    });
+                },
+                move |result| {
+                    ctx_done.with(|ed| match result {
                         Ok(name) => ed.status = format!("GIF exportado: {name}"),
                         Err(e) => ed.status = format!("GIF: {e}"),
                     });
                 },
-                std::time::Duration::from_millis(80),
             );
         }
         Command::AnimExportWebm => {
@@ -506,6 +515,9 @@ pub fn exec(ctx: &Ctx, cmd: Command) {
                     ed.record("Subir capa");
                     ed.doc.layers.swap(i, i + 1);
                     ed.doc.active = i + 1;
+                    ed.status = "Capa subida".into();
+                } else {
+                    ed.status = "La capa ya está arriba".into();
                 }
             });
         }
@@ -516,6 +528,9 @@ pub fn exec(ctx: &Ctx, cmd: Command) {
                     ed.record("Bajar capa");
                     ed.doc.layers.swap(i, i - 1);
                     ed.doc.active = i - 1;
+                    ed.status = "Capa bajada".into();
+                } else {
+                    ed.status = "La capa ya está abajo".into();
                 }
             });
         }
@@ -535,10 +550,28 @@ pub fn exec(ctx: &Ctx, cmd: Command) {
         Command::ToggleRulers => {
             ctx.with(|ed| {
                 ed.view.show_rulers = !ed.view.show_rulers;
+                ed.status = format!(
+                    "Reglas {}",
+                    if ed.view.show_rulers {
+                        "activadas"
+                    } else {
+                        "desactivadas"
+                    }
+                );
             });
         }
         Command::ToggleChecker => {
-            ctx.with(|ed| ed.view.checker = !ed.view.checker);
+            ctx.with(|ed| {
+                ed.view.checker = !ed.view.checker;
+                ed.status = format!(
+                    "Damero {}",
+                    if ed.view.checker {
+                        "activado"
+                    } else {
+                        "desactivado"
+                    }
+                );
+            });
         }
         Command::Fit => ctx.fit(),
         Command::ZoomIn => {
@@ -745,6 +778,11 @@ pub fn set_layer_visibility(ctx: &Ctx, index: usize, visible: bool) {
         if let Some(layer) = ed.doc.layers.get_mut(index) {
             layer.visible = visible;
         }
+        ed.status = if visible {
+            "Capa visible".into()
+        } else {
+            "Capa oculta".into()
+        };
     });
 }
 
@@ -753,6 +791,11 @@ pub fn set_layer_locked(ctx: &Ctx, index: usize, locked: bool) {
         if let Some(layer) = ed.doc.layers.get_mut(index) {
             layer.locked = locked;
         }
+        ed.status = if locked {
+            "Capa bloqueada".into()
+        } else {
+            "Capa desbloqueada".into()
+        };
     });
 }
 

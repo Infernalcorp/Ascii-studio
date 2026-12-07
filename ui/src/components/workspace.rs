@@ -355,7 +355,7 @@ pub fn Workspace() -> impl IntoView {
             </div>
             {move || {
                 let _ = ver.get();
-                if ctx_tl.read(|ed| ed.timeline.is_some()) {
+                if ctx_tl.read(|ed| ed.timeline.is_some() && ed.anim.is_none()) {
                     view! { <TimelineBar/> }.into_view()
                 } else {
                     ().into_view()
