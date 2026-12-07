@@ -709,10 +709,18 @@ fn open_media(ctx: &Ctx, kind: &str) {
         return;
     }
     let ctx = ctx.clone();
+    let fallback = kind.to_string();
     io::pick_native_file(kind, move |result| match result {
         Ok(file) => crate::components::workspace::handle_file(&ctx, file),
         Err(error) if error == io::PICK_CANCELLED => {}
-        Err(error) => ctx.with(|ed| ed.status = error),
+        Err(error) => {
+            ctx.with(|ed| ed.status = format!("Diálogo nativo: {error} · usando selector interno"));
+            click_input(match fallback.as_str() {
+                "video" => "file-video",
+                "project" => "file-project",
+                _ => "file-image",
+            });
+        }
     });
 }
 

@@ -3,6 +3,9 @@
 use leptos::*;
 use wasm_bindgen::JsCast;
 
+use std::cell::Cell;
+use std::rc::Rc;
+
 use crate::actions::{self, Command};
 use crate::components::{check_box, color_field, icon, select_field, slider, text_field};
 use crate::editor::{Ctx, PanelTab};
@@ -585,6 +588,8 @@ fn VideoPanel() -> impl IntoView {
     let ctx_open = ctx.clone();
     let ctx_gif = ctx.clone();
     let ctx_seek = ctx.clone();
+    let ctx_seek_end = ctx_seek.clone();
+    let frame_last = Rc::new(Cell::new(0.0f64));
 
     let ctx_mask = ctx.clone();
     let mask_panel = move || {
@@ -1069,7 +1074,19 @@ fn VideoPanel() -> impl IntoView {
                         prop:value=move || frame_value().to_string()
                         on:input=move |ev| {
                             if let Ok(v) = event_target_value(&ev).parse::<usize>() {
-                                ctx_seek.with(|ed| {
+                                let now = js_sys::Date::now();
+                                if now - frame_last.get() >= 40.0 {
+                                    frame_last.set(now);
+                                    ctx_seek.with_silent(|ed| {
+                                        ed.pause_video();
+                                        ed.apply_video_frame(v);
+                                    });
+                                }
+                            }
+                        }
+                        on:change=move |ev| {
+                            if let Ok(v) = event_target_value(&ev).parse::<usize>() {
+                                ctx_seek_end.with(|ed| {
                                     ed.pause_video();
                                     ed.apply_video_frame(v);
                                 });
@@ -1355,6 +1372,8 @@ fn AnimEditor() -> impl IntoView {
     let frames_now = ctx.read(|ed| ed.anim_len() as i32);
 
     let ctx_seek = ctx.clone();
+    let ctx_seek_end = ctx_seek.clone();
+    let frame_last = Rc::new(Cell::new(0.0f64));
 
     let ctx_rows = ctx.clone();
     let rows = move || {
@@ -1645,7 +1664,19 @@ fn AnimEditor() -> impl IntoView {
                     prop:value=move || frame_value().to_string()
                     on:input=move |ev| {
                         if let Ok(v) = event_target_value(&ev).parse::<usize>() {
-                            ctx_seek.with(|ed| {
+                            let now = js_sys::Date::now();
+                            if now - frame_last.get() >= 40.0 {
+                                frame_last.set(now);
+                                ctx_seek.with_silent(|ed| {
+                                    ed.pause_anim();
+                                    ed.apply_anim_frame(v);
+                                });
+                            }
+                        }
+                    }
+                    on:change=move |ev| {
+                        if let Ok(v) = event_target_value(&ev).parse::<usize>() {
+                            ctx_seek_end.with(|ed| {
                                 ed.pause_anim();
                                 ed.apply_anim_frame(v);
                             });

@@ -11,6 +11,9 @@ pub mod workspace;
 
 use leptos::*;
 
+use std::cell::Cell;
+use std::rc::Rc;
+
 use crate::actions::{self, Command};
 use crate::editor::{Ctx, Editor, PickerDrag};
 use crate::engine;
@@ -35,6 +38,9 @@ pub fn slider(
     set: fn(&mut Editor, i32),
 ) -> View {
     let ctx2 = ctx.clone();
+    let ctx_change = ctx.clone();
+    let last = Rc::new(Cell::new(0.0f64));
+    let last_input = last.clone();
     view! {
         <label class="ctl ctl-slider" title=label>
             <span class="ctl-label">{label}</span>
@@ -45,7 +51,18 @@ pub fn slider(
                 prop:value=value.to_string()
                 on:input=move |ev| {
                     if let Ok(v) = event_target_value(&ev).parse::<i32>() {
-                        ctx2.with(|ed| set(ed, v));
+                        // Actualiza el valor sin re-renderizar el input que se está
+                        // arrastrando; el cambio final sincroniza toda la UI.
+                        let now = js_sys::Date::now();
+                        if now - last_input.get() >= 40.0 {
+                            last_input.set(now);
+                            ctx2.with_silent(|ed| set(ed, v));
+                        }
+                    }
+                }
+                on:change=move |ev| {
+                    if let Ok(v) = event_target_value(&ev).parse::<i32>() {
+                        ctx_change.with(|ed| set(ed, v));
                     }
                 }
             />

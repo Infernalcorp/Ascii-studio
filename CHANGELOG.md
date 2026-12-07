@@ -1,5 +1,22 @@
 # Changelog
 
+## 4.1.1 — «Escritorio y fluidez»
+
+### Corregido
+
+- **Diálogo nativo a prueba de fallos**: ahora se comprueba que
+  `__TAURI__.core.invoke` exista; si no, se usa el selector interno. Si el
+  comando nativo falla, cae al selector del sistema y muestra el error, en vez
+  de quedarse en silencio.
+- **Guardado/exportación en escritorio**: si el comando nativo de guardado
+  falla, se usa la descarga del WebView como respaldo.
+- **Sliders fluidos**: arrastrar ya no re-renderiza ni sustituye el propio
+  input; se actualiza el lienzo sin re-render y se sincroniza al soltar. Antes
+  solo se aplicaba el primer paso del arrastre.
+- Slider de fotograma (vídeo y animación) con la misma mejora.
+- Cerrar bienvenida y modales ya no genera errores de consola.
+- Descripciones del instalador en UTF-8 correcto (acentos arreglados).
+
 ## 4.1.0 — «Auditoría y pulido»
 
 Auditoría completa de la interfaz: cada menú, botón y herramienta probado de

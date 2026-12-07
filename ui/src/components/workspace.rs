@@ -224,11 +224,13 @@ pub fn Workspace() -> impl IntoView {
         let ctx_new = ctx_welcome.clone();
         let ctx_video = ctx_welcome.clone();
         let ctx_keys = ctx_welcome.clone();
-        let ctx_bg = ctx_welcome.clone();
         let ctx_close_x = ctx_welcome.clone();
         let ctx_close = ctx_welcome.clone();
+        let ctx_defer = ctx_welcome.clone();
         view! {
-            <div class="welcome" on:click=move |_| {                ctx_bg.with(|ed| ed.show_welcome = false);
+            <div class="welcome" on:click=move |_| {
+                let ctx = ctx_defer.clone();
+                leptos::set_timeout(move || ctx.with(|ed| ed.show_welcome = false), std::time::Duration::from_millis(0));
             }>
                 <div class="welcome-card" on:click=move |ev| ev.stop_propagation()>
                     <button

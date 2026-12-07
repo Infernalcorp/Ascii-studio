@@ -14,7 +14,7 @@ on:
       version:
         description: "Versión X.Y.Z"
         required: true
-        default: "4.1.0"
+        default: "4.1.1"
 
 permissions:
   contents: write
@@ -97,6 +97,14 @@ jobs:
             calibrado, capas, selección por objeto, animación por objetos con
             glifos que rotan y se mezclan, assets integrados y exportación a PNG,
             TXT, SVG, HTML, ANSI, GIF y WebM.
+
+            ### Novedades de la 4.1.1 «Escritorio y fluidez»
+
+            - **Diálogo nativo con fallback**: abrir y guardar ya no falla en
+              silencio; usa el selector interno o la descarga si el comando de
+              Tauri no responde.
+            - **Sliders fluidos**: el arrastre aplica todos los valores y no
+              reemplaza el input; el lienzo se actualiza sin re-render.
 
             ### Novedades de la 4.1 «Auditoría y pulido»
 

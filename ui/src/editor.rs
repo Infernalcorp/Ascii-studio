@@ -2416,6 +2416,18 @@ impl Ctx {
         out
     }
 
+    /// Actualiza el editor sin re-renderizar la UI. Se usa durante el arrastre de
+    /// sliders para no destruir el propio input; el repintado del lienzo sí se
+    /// programa aparte.
+    pub fn with_silent<R>(&self, f: impl FnOnce(&mut Editor) -> R) -> R {
+        let out = {
+            let mut ed = self.ed.borrow_mut();
+            f(&mut ed)
+        };
+        self.schedule_redraw();
+        out
+    }
+
     pub fn read<R>(&self, f: impl FnOnce(&Editor) -> R) -> R {
         let ed = self.ed.borrow();
         f(&ed)

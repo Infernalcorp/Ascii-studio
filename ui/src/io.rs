@@ -36,9 +36,17 @@ pub fn tauri_available() -> bool {
     web_sys::window()
         .and_then(|w| {
             let win: &JsValue = w.as_ref();
-            js_sys::Reflect::get(win, &JsValue::from_str("__TAURI__")).ok()
+            let tauri = js_sys::Reflect::get(win, &JsValue::from_str("__TAURI__")).ok()?;
+            if tauri.is_undefined() || tauri.is_null() {
+                return None;
+            }
+            let core = js_sys::Reflect::get(&tauri, &JsValue::from_str("core")).ok()?;
+            if core.is_undefined() || core.is_null() {
+                return None;
+            }
+            let invoke = js_sys::Reflect::get(&core, &JsValue::from_str("invoke")).ok()?;
+            Some(invoke.is_function())
         })
-        .map(|v| !v.is_undefined() && !v.is_null())
         .unwrap_or(false)
 }
 
@@ -139,6 +147,9 @@ pub fn download_bytes(name: &str, mime: &str, bytes: &[u8]) {
     if tauri_available() {
         use base64::Engine;
         let name = name.to_string();
+        let fallback_name = name.clone();
+        let fallback_mime = mime.to_string();
+        let fallback_bytes = bytes.to_vec();
         let encoded = base64::engine::general_purpose::STANDARD.encode(bytes);
         wasm_bindgen_futures::spawn_local(async move {
             let args = js_sys::Object::new();
@@ -155,13 +166,22 @@ pub fn download_bytes(name: &str, mime: &str, bytes: &[u8]) {
                         web_sys::console::log_1(&JsValue::from_str(&format!("Guardado en {path}")));
                     }
                 }
-                Err(e) => web_sys::console::error_1(&e),
+                Err(e) => {
+                    web_sys::console::error_1(&e);
+                    // Si el comando nativo falla, no dejamos al usuario sin archivo:
+                    // caemos al guardado del navegador/WebView.
+                    download_blob(&fallback_name, &fallback_mime, fallback_bytes);
+                }
             }
         });
         return;
     }
+    download_blob(name, mime, bytes.to_vec());
+}
+
+fn download_blob(name: &str, mime: &str, bytes: Vec<u8>) {
     let Some(doc) = document() else { return };
-    let arr = js_sys::Uint8Array::from(bytes);
+    let arr = js_sys::Uint8Array::from(bytes.as_slice());
     let parts = js_sys::Array::new();
     parts.push(&arr);
     let opts = BlobPropertyBag::new();

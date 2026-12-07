@@ -127,5 +127,5 @@ El proyecto anterior en Python (ASCII Video Studio 2.2.0) vive en
 
 | App | Versión | Tecnología | Ruta | Tags de release |
 | --- | --- | --- | --- | --- |
-| ASCII Studio (imagen + vídeo + animación) | 4.1.0 | Rust + Leptos + Tauri | `src-tauri/`, `ui/` | `ascii-studio-v*` |
+| ASCII Studio (imagen + vídeo + animación) | 4.1.1 | Rust + Leptos + Tauri | `src-tauri/`, `ui/` | `ascii-studio-v*` |
 | ASCII Video Studio (legacy) | 2.2.0 | Python + PyQt6 | `apps/ascii-video/` | `ascii-v*` |

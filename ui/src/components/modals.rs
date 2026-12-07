@@ -25,8 +25,8 @@ fn shell(
     body: View,
     footer: View,
 ) -> View {
-    let ctx_close = ctx.clone();
     let ctx_close2 = ctx.clone();
+    let ctx_backdrop = ctx.clone();
     view! {
         <div
             class="modal-backdrop"
@@ -34,7 +34,13 @@ fn shell(
                 let _ = ctx_close2.ver.get();
                 ctx_close2.read(|ed| ed.modal != modal)
             }
-            on:click=move |_| ctx_close.with(|ed| ed.modal = Modal::None)
+            on:click=move |_| {
+                let ctx = ctx_backdrop.clone();
+                leptos::set_timeout(
+                    move || ctx.with(|ed| ed.modal = Modal::None),
+                    std::time::Duration::from_millis(0),
+                );
+            }
         >
             <div class=format!("modal {size}") on:click=move |ev| ev.stop_propagation()>
                 <header class="modal-head">
@@ -44,7 +50,13 @@ fn shell(
                     </div>
                     <button class="modal-close" title="Cerrar" on:click={
                         let ctx = ctx.clone();
-                        move |_| ctx.with(|ed| ed.modal = Modal::None)
+                        move |_| {
+                            let ctx = ctx.clone();
+                            leptos::set_timeout(
+                                move || ctx.with(|ed| ed.modal = Modal::None),
+                                std::time::Duration::from_millis(0),
+                            );
+                        }
                     }>{icon("close")}</button>
                 </header>
                 <div class="modal-body">{body}</div>
