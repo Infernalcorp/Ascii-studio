@@ -541,6 +541,9 @@ pub fn convert_image(
 
     let bytes = img.data();
     let bytes: &[u8] = &bytes;
+    if settings.mode == ConvertMode::Tone {
+        return convert_tone_fast(bytes, sw, sh, cols, rows, settings, glyphs);
+    }
     let dense = build_dense(bytes, sw, sh, cols, rows, settings);
 
     let total = cols * rows;
@@ -614,6 +617,111 @@ pub fn convert_image(
         removed = remove_background(&mut cells, cols, rows, settings.bg_tolerance);
     }
 
+    Converted {
+        cells,
+        cols,
+        rows,
+        removed,
+    }
+}
+
+/// Ruta rápida para el modo Tonos: calcula luminancia y color medio directamente
+/// por celda sobre la imagen fuente, sin construir la rejilla densa 8×12 por
+/// celda. Es la que usa la importación de vídeo (y acelera mucho el modo tono).
+fn convert_tone_fast(
+    bytes: &[u8],
+    sw: usize,
+    sh: usize,
+    cols: usize,
+    rows: usize,
+    settings: &ImportSettings,
+    glyphs: &GlyphSet,
+) -> Converted {
+    let total = cols * rows;
+    let gamma = (settings.gamma.clamp(20, 300) as f32) / 100.0;
+    let contrast = if settings.contrast == 0 {
+        1.0
+    } else {
+        let c = (settings.contrast.clamp(-100, 100) as f32) * 2.55;
+        (259.0 * (c + 255.0)) / (255.0 * (259.0 - c))
+    };
+    let bright = settings.brightness.clamp(-100, 100) as f32 * 1.2;
+    let adjust = |r: f32, g: f32, b: f32| -> f32 {
+        let mut l = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255.0;
+        l = (l + bright / 255.0).clamp(0.0, 1.0);
+        if (contrast - 1.0).abs() > f32::EPSILON {
+            l = ((l - 0.5) * contrast + 0.5).clamp(0.0, 1.0);
+        }
+        l.powf(1.0 / gamma).clamp(0.0, 1.0)
+    };
+
+    let mut tones = vec![0.0f32; total];
+    let mut colors = vec![BLACK; total];
+    for y in 0..rows {
+        let y0 = (y * sh) / rows;
+        let y1 = (((y + 1) * sh) / rows).max(y0 + 1).min(sh);
+        let step_y = ((y1 - y0) / 6).max(1);
+        for x in 0..cols {
+            let x0 = (x * sw) / cols;
+            let x1 = (((x + 1) * sw) / cols).max(x0 + 1).min(sw);
+            let step_x = ((x1 - x0) / 6).max(1);
+            let (mut r, mut g, mut b, mut lum_sum, mut count) = (0u64, 0u64, 0u64, 0.0f32, 0u32);
+            let mut sy = y0;
+            while sy < y1 {
+                let mut sx = x0;
+                while sx < x1 {
+                    let i = (sy * sw + sx) * 4;
+                    let (rr, gg, bb) = (bytes[i] as f32, bytes[i + 1] as f32, bytes[i + 2] as f32);
+                    r += rr as u64;
+                    g += gg as u64;
+                    b += bb as u64;
+                    lum_sum += adjust(rr, gg, bb);
+                    count += 1;
+                    sx += step_x;
+                }
+                sy += step_y;
+            }
+            let count = count.max(1);
+            let idx = y * cols + x;
+            colors[idx] = [
+                (r / count as u64) as u8,
+                (g / count as u64) as u8,
+                (b / count as u64) as u8,
+            ];
+            let mut tone = lum_sum / count as f32;
+            if settings.invert {
+                tone = 1.0 - tone;
+            }
+            tones[idx] = tone;
+        }
+    }
+
+    if settings.dither != Dither::None {
+        dither_tones(&mut tones, cols, rows, settings.dither);
+    }
+
+    let mut cells = vec![Cell::default(); total];
+    for y in 0..rows {
+        for x in 0..cols {
+            let idx = y * cols + x;
+            let tone = tones[idx].clamp(0.0, 1.0);
+            let g = glyphs.ramp_index(tone, false);
+            let ch = glyphs.chars[g];
+            let alpha = if tone < 0.02 { 0 } else { 255 };
+            let fg = pick_color(colors[idx], tone, settings);
+            cells[idx] = Cell {
+                ch,
+                fg,
+                bg: settings.bg,
+                a: alpha,
+                ba: 0,
+            };
+        }
+    }
+    let mut removed = 0;
+    if settings.remove_bg {
+        removed = remove_background(&mut cells, cols, rows, settings.bg_tolerance);
+    }
     Converted {
         cells,
         cols,

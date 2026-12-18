@@ -1327,12 +1327,15 @@ fn AnimPanel() -> impl IntoView {
     };
 
     let ctx_show = ctx.clone();
-    let editor = move || {
+    let anim_open = create_memo(move |_| {
         let _ = ver.get();
-        if ctx_show.read(|ed| ed.anim.is_none()) {
-            ().into_view()
-        } else {
+        ctx_show.read(|ed| ed.anim.is_some())
+    });
+    let editor = move || {
+        if anim_open.get() {
             view! { <AnimEditor/> }.into_view()
+        } else {
+            ().into_view()
         }
     };
 

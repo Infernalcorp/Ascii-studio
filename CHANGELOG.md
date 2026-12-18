@@ -1,5 +1,21 @@
 # Changelog
 
+## 4.2.1 — «Apertura fiable y captura rápida»
+
+### Corregido
+
+- **Botones de abrir archivo**: el clic en «Abrir imagen», «Abrir vídeo»,
+  «Abrir proyecto» y los accesos de la bienvenida se difiere al siguiente tick;
+  antes el `click()` del input oculto reentraba en el listener de Leptos
+  (`closure invoked recursively`) y el botón quedaba inerte.
+- **La barra del timeline ya no se recrea en cada fotograma**: se monta con un
+  memo de visibilidad; el inspector de clip permanece abierto al cambiar
+  velocidad, pista, máscara o cualquier valor, y los botones responden siempre.
+- **Paneles de animación** con el mismo tratamiento estable al abrirse.
+- **Importación de vídeo acelerada de verdad**: ruta rápida del modo Tonos
+  (sin rejilla densa 8×12 por celda, cálculo directo por celda), lienzo de
+  captura con `willReadFrequently` y espera de seek más fina.
+
 ## 4.2.0 — «Interfaz estable y edición en timeline»
 
 ### Añadido

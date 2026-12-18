@@ -14,7 +14,7 @@ on:
       version:
         description: "Versión X.Y.Z"
         required: true
-        default: "4.2.0"
+        default: "4.2.1"
 
 permissions:
   contents: write
@@ -112,6 +112,16 @@ jobs:
             calibrado, capas, selección por objeto, animación por objetos con
             glifos que rotan y se mezclan, assets integrados y exportación a PNG,
             TXT, SVG, HTML, ANSI, GIF y WebM.
+
+            ### Novedades de la 4.2.1 «Apertura fiable y captura rápida»
+
+            - **Los botones de abrir archivo ya funcionan** (bienvenida, menú
+              Archivo y proyectos): pulsación diferida del selector para evitar
+              la reentrada en el listener de clics.
+            - **La barra del timeline no se recrea en cada fotograma** y el
+              inspector de clip permanece abierto al cambiar sus controles.
+            - **Importación de vídeo más rápida** con ruta directa del modo
+              Tonos, lienzo de lectura rápido y seek más fino.
 
             ### Novedades de la 4.2.0 «Interfaz estable y edición en timeline»
 

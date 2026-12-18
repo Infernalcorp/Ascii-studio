@@ -569,8 +569,17 @@ fn prepare_capture(
     let canvas: HtmlCanvasElement = canvas.unchecked_into();
     canvas.set_width(cw);
     canvas.set_height(ch);
+    // Este lienzo es offscreen y se lee con getImageData en cada fotograma:
+    // willReadFrequently evita la lectura síncrona de GPU (mucho más lento).
+    let opts = js_sys::Object::new();
+    let _ = js_sys::Reflect::set(
+        &opts,
+        &JsValue::from_str("willReadFrequently"),
+        &JsValue::TRUE,
+    );
+    let opts: JsValue = opts.into();
     let ctx = canvas
-        .get_context("2d")
+        .get_context_with_context_options("2d", &opts)
         .ok()
         .flatten()
         .and_then(|c| c.dyn_into::<CanvasRenderingContext2d>().ok())
@@ -610,15 +619,16 @@ fn capture_frame(
 
 /// Espera a que el `seek` del vídeo termine y haya un fotograma decodificado.
 async fn wait_video_seek(video: &HtmlVideoElement) {
-    gloo_timers::future::TimeoutFuture::new(3).await;
-    for _ in 0..240 {
+    // Damos un tick para que el navegador marque `seeking` y luego sondeamos
+    // cada 2 ms; el margen final deja pintar el fotograma solicitado.
+    gloo_timers::future::TimeoutFuture::new(2).await;
+    for _ in 0..900 {
         if !video.seeking() && video.ready_state() >= 2 {
             break;
         }
-        gloo_timers::future::TimeoutFuture::new(8).await;
+        gloo_timers::future::TimeoutFuture::new(2).await;
     }
-    // Margen mínimo para que el códec pinte el fotograma solicitado.
-    gloo_timers::future::TimeoutFuture::new(4).await;
+    gloo_timers::future::TimeoutFuture::new(2).await;
 }
 
 fn cleanup_video(video: &HtmlVideoElement, url: &str) {

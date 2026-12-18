@@ -718,15 +718,22 @@ pub fn pick_quick(kind: &str) {
     });
 }
 
-fn click_input(id: &str) {
-    if let Some(el) = web_sys::window()
-        .and_then(|w| w.document())
-        .and_then(|d| d.get_element_by_id(id))
-    {
-        if let Some(input) = el.dyn_ref::<web_sys::HtmlInputElement>() {
-            input.click();
-        }
-    }
+fn click_input(id: &'static str) {
+    // Diferido al siguiente tick: pulsar el input dentro del propio listener de
+    // clic de Leptos reentraba en la closure delegada («closure invoked
+    // recursively or after being dropped») y el botón quedaba inerte.
+    leptos::set_timeout(
+        move || {
+            if let Some(input) = web_sys::window()
+                .and_then(|window| window.document())
+                .and_then(|document| document.get_element_by_id(id))
+                .and_then(|element| element.dyn_into::<web_sys::HtmlInputElement>().ok())
+            {
+                input.click();
+            }
+        },
+        std::time::Duration::from_millis(0),
+    );
 }
 
 pub fn apply_tool_shortcut(ctx: &Ctx, key: &str) -> bool {

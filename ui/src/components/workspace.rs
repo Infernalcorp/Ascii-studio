@@ -304,6 +304,12 @@ pub fn Workspace() -> impl IntoView {
 
     let ctx_hud = ctx.clone();
     let ctx_tl = ctx.clone();
+    // Memo: la barra del timeline no debe reconstruirse en cada fotograma;
+    // solo aparece o desaparece cuando hay timeline o animación activa.
+    let timeline_visible = create_memo(move |_| {
+        let _ = ver.get();
+        ctx_tl.read(|ed| ed.timeline.is_some() && ed.anim.is_none())
+    });
     view! {
         <section class="workspace">
             <div class="tabbar">
@@ -360,8 +366,7 @@ pub fn Workspace() -> impl IntoView {
                 </div>
             </div>
             {move || {
-                let _ = ver.get();
-                if ctx_tl.read(|ed| ed.timeline.is_some() && ed.anim.is_none()) {
+                if timeline_visible.get() {
                     view! { <TimelineBar/> }.into_view()
                 } else {
                     ().into_view()

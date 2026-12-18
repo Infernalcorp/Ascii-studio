@@ -1,4 +1,4 @@
-# ASCII Studio 4.2.0
+# ASCII Studio 4.2.1
 
 Editor de arte ASCII para imagen, vídeo y animación, instalable y actualizable
 desde el launcher **Infernal Studio**.
@@ -129,4 +129,4 @@ efectos de entrada/pulso/disolución.
 
 | App | Versión | Tecnología | Ruta | Tags de release |
 | --- | --- | --- | --- | --- |
-| ASCII Studio (imagen + vídeo + animación) | 4.2.0 | Rust + Leptos + Tauri | `src-tauri/`, `ui/` | `ascii-studio-v*` |
+| ASCII Studio (imagen + vídeo + animación) | 4.2.1 | Rust + Leptos + Tauri | `src-tauri/`, `ui/` | `ascii-studio-v*` |
