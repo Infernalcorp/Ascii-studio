@@ -214,6 +214,13 @@ pub fn MenuBar() -> impl IntoView {
         ),
         item_enabled(
             &ctx_file,
+            "Exportar vídeo WebM",
+            "",
+            Command::VideoExportWebm,
+            has_video,
+        ),
+        item_enabled(
+            &ctx_file,
             "Exportar GIF (animación)",
             "",
             Command::AnimExportGif,
@@ -373,6 +380,13 @@ pub fn MenuBar() -> impl IntoView {
             Command::VideoExportGif,
             has_video,
         ),
+        item_enabled(
+            &ctx_video,
+            "Exportar vídeo WebM",
+            "",
+            Command::VideoExportWebm,
+            has_video,
+        ),
     ];
 
     let ctx_anim = ctx.clone();
@@ -433,7 +447,7 @@ pub fn MenuBar() -> impl IntoView {
         ),
         item_enabled(
             &ctx_anim,
-            "Exportar WebM",
+            "Exportar WebM (animación)",
             "",
             Command::AnimExportWebm,
             has_anim,

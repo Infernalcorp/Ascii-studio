@@ -7,7 +7,9 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use crate::actions::{self, Command};
-use crate::components::{check_box, color_field, icon, select_field, slider, text_field};
+use crate::components::{
+    check_box, color_field, icon, num_slider, select_field, slider, speed_control, text_field,
+};
 use crate::editor::{Ctx, PanelTab};
 use crate::engine::{ColorMode, ConvertMode, Dither, CHARSETS, PALETTES};
 use crate::model::Blend;
@@ -601,7 +603,6 @@ fn VideoPanel() -> impl IntoView {
     let loop_now = ctx.read(|ed| ed.video_loop);
     let fast_now = ctx.read(|ed| ed.video_fast);
     let speed_now = ctx.read(|ed| ed.video_speed);
-    let speed_index = (speed_now * 100.0).round() as i32;
 
     let ctx_open = ctx.clone();
     let ctx_gif = ctx.clone();
@@ -1114,13 +1115,7 @@ fn VideoPanel() -> impl IntoView {
                     <span class="ctl-value">{counter}</span>
                 </label>
                 {check_box(&ctx, "Bucle", loop_now, |ed, v| ed.video_loop = v)}
-                {select_field(
-                    &ctx,
-                    "Velocidad",
-                    vec![("0.5×", 50), ("1×", 100), ("1.5×", 150), ("2×", 200)],
-                    speed_index,
-                    |ed, v| ed.video_speed = v as f32 / 100.0,
-                )}
+                {speed_control(&ctx, speed_now, |ed, v| ed.video_speed = v)}
             </div>
             {source_panel}
             {transform_panel}
@@ -1258,48 +1253,7 @@ fn anim_number(
     max: i32,
     set: impl Fn(&mut crate::editor::Editor, i32) + 'static,
 ) -> View {
-    let set = std::rc::Rc::new(set);
-    let ctx_input = ctx.clone();
-    let set_input = set.clone();
-    let ctx_minus = ctx.clone();
-    let set_minus = set.clone();
-    let ctx_plus = ctx.clone();
-    let set_plus = set;
-    let current = value;
-    view! {
-        <label class="ctl ctl-num" title=label>
-            <span class="ctl-label">{label}</span>
-            <button
-                class="num-step"
-                title="Restar"
-                on:click=move |_| {
-                    let next = (current - 1).clamp(min, max);
-                    ctx_minus.with(|ed| set_minus(ed, next));
-                }
-            >"−"</button>
-            <input
-                type="number"
-                min=min.to_string()
-                max=max.to_string()
-                prop:value=value.to_string()
-                on:change=move |ev| {
-                    if let Ok(v) = event_target_value(&ev).parse::<i32>() {
-                        let v = v.clamp(min, max);
-                        ctx_input.with(|ed| set_input(ed, v));
-                    }
-                }
-            />
-            <button
-                class="num-step"
-                title="Sumar"
-                on:click=move |_| {
-                    let next = (current + 1).clamp(min, max);
-                    ctx_plus.with(|ed| set_plus(ed, next));
-                }
-            >"+"</button>
-        </label>
-    }
-    .into_view()
+    num_slider(ctx, label, value, min, max, set)
 }
 
 #[component]
@@ -1388,7 +1342,7 @@ fn AnimEditor() -> impl IntoView {
     };
     let loop_now = ctx.read(|ed| ed.anim_loop);
     let onion_now = ctx.read(|ed| ed.view.onion);
-    let speed_index = (ctx.read(|ed| ed.anim_speed) * 100.0).round() as i32;
+    let speed_now = ctx.read(|ed| ed.anim_speed);
     let fps_now = ctx.read(|ed| ed.anim.as_ref().map(|a| a.fps.round() as i32).unwrap_or(10));
     let frames_now = ctx.read(|ed| ed.anim_len() as i32);
 
@@ -1722,13 +1676,7 @@ fn AnimEditor() -> impl IntoView {
             </div>
             {check_box(&ctx, "Bucle", loop_now, |ed, v| ed.anim_loop = v)}
             {check_box(&ctx, "Onion skin", onion_now, |ed, v| ed.view.onion = v)}
-            {select_field(
-                &ctx,
-                "Velocidad",
-                vec![("0.5×", 50), ("1×", 100), ("1.5×", 150), ("2×", 200)],
-                speed_index,
-                |ed, v| ed.anim_speed = v as f32 / 100.0,
-            )}
+            {speed_control(&ctx, speed_now, |ed, v| ed.anim_speed = v)}
         </div>
 
         <div class="panel-section">

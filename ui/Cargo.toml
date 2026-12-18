@@ -20,7 +20,6 @@ gloo-timers = { version = "0.3", features = ["futures"] }
 version = "0.3"
 features = [
   "Blob",
-  "BlobEvent",
   "BlobPropertyBag",
   "CanvasRenderingContext2d",
   "Clipboard",
@@ -50,9 +49,6 @@ features = [
   "ImageData",
   "KeyboardEvent",
   "Location",
-  "MediaRecorder",
-  "MediaRecorderOptions",
-  "MediaStream",
   "MouseEvent",
   "Navigator",
   "Node",

@@ -9,7 +9,10 @@ pub mod timeline;
 pub mod toolbox;
 pub mod workspace;
 
+use std::rc::Rc;
+
 use leptos::*;
+use wasm_bindgen::JsCast;
 
 use crate::actions::{self, Command};
 use crate::editor::{Ctx, Editor, PickerDrag};
@@ -66,6 +69,143 @@ pub fn slider(
             />
             <span class="ctl-value">{move || live.get()}</span>
         </label>
+    }
+    .into_view()
+}
+
+/// Normaliza el texto de un campo numérico cuando el valor introducido quedó
+/// fuera de rango (así no se queda mostrando, por ejemplo, 999 sobre un máximo 100).
+fn normalize_number_input(ev: &web_sys::Event, text: &str) {
+    if let Some(target) = ev
+        .target()
+        .and_then(|t| t.dyn_into::<web_sys::HtmlInputElement>().ok())
+    {
+        target.set_value(text);
+    }
+}
+
+/// Slider con campo numérico editable. Durante el arrastre actualiza el editor
+/// en vivo sin reconstruir la UI (para no soltar el deslizador) y el número
+/// refleja el valor al instante. Al soltar se confirma el cambio en toda la UI.
+pub fn num_slider(
+    ctx: &Ctx,
+    label: &'static str,
+    value: i32,
+    min: i32,
+    max: i32,
+    set: impl Fn(&mut Editor, i32) + 'static,
+) -> View {
+    let set = Rc::new(set);
+    let ctx_number = ctx.clone();
+    let set_number = set.clone();
+    let ctx_range_input = ctx.clone();
+    let set_range_input = set.clone();
+    let ctx_range_change = ctx.clone();
+    let set_range_change = set;
+    let (live, set_live) = create_signal(value);
+    view! {
+        <div class="ctl ctl-live" title=label>
+            <span class="ctl-label">{label}</span>
+            <input
+                class="ctl-number"
+                type="number"
+                min=min.to_string()
+                max=max.to_string()
+                prop:value=move || live.get().to_string()
+                on:change=move |ev| {
+                    if let Ok(v) = event_target_value(&ev).parse::<i32>() {
+                        let v = v.clamp(min, max);
+                        normalize_number_input(&ev, &v.to_string());
+                        set_live.set(v);
+                        ctx_number.with(|ed| set_number(ed, v));
+                    }
+                }
+            />
+            <input
+                class="ctl-range"
+                type="range"
+                min=min.to_string()
+                max=max.to_string()
+                prop:value=move || live.get().to_string()
+                on:input=move |ev| {
+                    if let Ok(v) = event_target_value(&ev).parse::<i32>() {
+                        let v = v.clamp(min, max);
+                        set_live.set(v);
+                        ctx_range_input.with_silent(|ed| set_range_input(ed, v));
+                        let next = ctx_range_input.ver.get_untracked().wrapping_add(1);
+                        ctx_range_input.preview_ver.set(next);
+                    }
+                }
+                on:change=move |ev| {
+                    if let Ok(v) = event_target_value(&ev).parse::<i32>() {
+                        let v = v.clamp(min, max);
+                        set_live.set(v);
+                        ctx_range_change.with(|ed| set_range_change(ed, v));
+                    }
+                }
+            />
+        </div>
+    }
+    .into_view()
+}
+
+/// Slider de velocidad (0,10×–8,00×) con campo numérico, para vídeo y animación.
+pub fn speed_control(ctx: &Ctx, value: f32, set: impl Fn(&mut Editor, f32) + 'static) -> View {
+    let set = Rc::new(set);
+    let ctx_number = ctx.clone();
+    let set_number = set.clone();
+    let ctx_range_input = ctx.clone();
+    let set_range_input = set.clone();
+    let ctx_range_change = ctx.clone();
+    let set_range_change = set;
+    let (live, set_live) = create_signal(value);
+    view! {
+        <div class="ctl ctl-live" title="Velocidad de reproducción (0,10× – 8,00×)">
+            <span class="ctl-label">"Velocidad"</span>
+            <span class="ctl-num-wrap">
+                <input
+                    class="ctl-number"
+                    type="number"
+                    min="0.1"
+                    max="8"
+                    step="0.05"
+                    prop:value=move || format!("{:.2}", live.get())
+                    on:change=move |ev| {
+                        if let Ok(v) = event_target_value(&ev).parse::<f32>() {
+                            let v = v.clamp(0.1, 8.0);
+                            normalize_number_input(&ev, &format!("{v:.2}"));
+                            set_live.set(v);
+                            ctx_number.with(|ed| set_number(ed, v));
+                        }
+                    }
+                />
+                <span class="ctl-unit">"×"</span>
+            </span>
+            <input
+                class="ctl-range"
+                type="range"
+                min="0.1"
+                max="8"
+                step="0.05"
+                prop:value=move || format!("{:.2}", live.get())
+                on:input=move |ev| {
+                    if let Ok(v) = event_target_value(&ev).parse::<f32>() {
+                        let v = v.clamp(0.1, 8.0);
+                        set_live.set(v);
+                        ctx_range_input.with_silent(|ed| set_range_input(ed, v));
+                        let next = ctx_range_input.ver.get_untracked().wrapping_add(1);
+                        ctx_range_input.preview_ver.set(next);
+                    }
+                }
+                on:change=move |ev| {
+                    if let Ok(v) = event_target_value(&ev).parse::<f32>() {
+                        let v = v.clamp(0.1, 8.0);
+                        set_live.set(v);
+                        ctx_range_change.with(|ed| set_range_change(ed, v));
+                    }
+                }
+            />
+        </div>
     }
     .into_view()
 }

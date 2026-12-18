@@ -87,48 +87,7 @@ fn num_field(
     max: i32,
     set: impl Fn(&mut Editor, i32) + 'static,
 ) -> View {
-    let set = std::rc::Rc::new(set);
-    let ctx_input = ctx.clone();
-    let set_input = set.clone();
-    let ctx_minus = ctx.clone();
-    let set_minus = set.clone();
-    let ctx_plus = ctx.clone();
-    let set_plus = set;
-    let current = value;
-    view! {
-        <label class="ctl ctl-num" title=label>
-            <span class="ctl-label">{label}</span>
-            <button
-                class="num-step"
-                title="Restar"
-                on:click=move |_| {
-                    let next = (current - 1).clamp(min, max);
-                    ctx_minus.with(|ed| set_minus(ed, next));
-                }
-            >"−"</button>
-            <input
-                type="number"
-                min=min.to_string()
-                max=max.to_string()
-                prop:value=value.to_string()
-                on:change=move |ev| {
-                    if let Ok(v) = event_target_value(&ev).parse::<i32>() {
-                        let v = v.clamp(min, max);
-                        ctx_input.with(|ed| set_input(ed, v));
-                    }
-                }
-            />
-            <button
-                class="num-step"
-                title="Sumar"
-                on:click=move |_| {
-                    let next = (current + 1).clamp(min, max);
-                    ctx_plus.with(|ed| set_plus(ed, next));
-                }
-            >"+"</button>
-        </label>
-    }
-    .into_view()
+    crate::components::num_slider(ctx, label, value, min, max, set)
 }
 
 fn preset_color(index: i32) -> Option<crate::model::Rgb> {
@@ -245,14 +204,17 @@ fn clip_inspector(ctx: &Ctx, index: usize) -> View {
             <div class="export-grid">
                 <button class="btn small" title="Fija un keyframe en el playhead" on:click=move |_| {
                     ctx_key.with(|ed| ed.clip_add_transform_key(index));
+                    ctx_key.refresh_inspector();
                 }>{icon("keyframe")}" Fijar key"</button>
                 <button class="btn small" title="Elimina el keyframe del playhead" on:click=move |_| {
                     ctx_remove.with(|ed| ed.clip_remove_transform_key(index));
+                    ctx_remove.refresh_inspector();
                 }>{icon("trash")}" Quitar key"</button>
                 <button class="btn small" on:click=move |_| {
                     ctx_reset.with(|ed| {
                         ed.clip_set_transform(index, |t| *t = crate::scene::Transform::default());
                     });
+                    ctx_reset.refresh_inspector();
                 }>"Restablecer"</button>
             </div>
             <div class="section-note">
@@ -372,6 +334,7 @@ fn mask_inspector(ctx: &Ctx, index: usize) -> View {
                         };
                     });
                 });
+                ctx_full.refresh_inspector();
             }>"Restablecer máscara"</button>
             <span class="section-note">
                 "La máscara recorta el clip (elipse o rectángulo). Con fondo sólido, el ASCII queda solo dentro de la máscara sobre ese color."
@@ -430,6 +393,7 @@ fn fx_inspector(ctx: &Ctx, index: usize) -> View {
                 ctx_reset.with(|ed| {
                     ed.clip_set_effect(index, |fx| *fx = ClipEffect::default());
                 });
+                ctx_reset.refresh_inspector();
             }>"Quitar efecto"</button>
             <span class="section-note">
                 "GrowIn escala desde 0 al empezar; Pulse late durante todo el clip; Dissolve materializa el ASCII con partículas al inicio."
@@ -509,6 +473,7 @@ fn source_inspector(ctx: &Ctx, index: usize) -> View {
                                 *t = crate::video_edit::TextLayer::default();
                             });
                         });
+                        ctx_reset.refresh_inspector();
                     }>"Restablecer texto"</button>
                 </div>
             }
@@ -561,60 +526,14 @@ fn play_inspector(ctx: &Ctx) -> View {
     if !has_video {
         return note("Abre un vídeo para reproducirlo y ajustar la velocidad.");
     }
-    let ctx_speed_range = ctx.clone();
-    let ctx_speed_number = ctx.clone();
-    let ctx_speed_input = ctx.clone();
     let ctx_loop = ctx.clone();
     let ctx_fast = ctx.clone();
     let ctx_stop = ctx.clone();
-    let (speed_live, set_speed_live) = create_signal(video_speed);
-    let apply_speed = move |value: f32| {
-        let value = value.clamp(0.1, 8.0);
-        set_speed_live.set(value);
-        ctx_speed_input.with_silent(|ed| ed.video_speed = value);
-        let next = ctx_speed_input.ver.get_untracked().wrapping_add(1);
-        ctx_speed_input.preview_ver.set(next);
-    };
     view! {
         <div class="tl-insp-row">
-            <label class="ctl ctl-slider" title="Velocidad de reproducción (0,1× – 8×)">
-                <span class="ctl-label">"Velocidad"</span>
-                <input
-                    type="range"
-                    min="0.1"
-                    max="8"
-                    step="0.05"
-                    prop:value=move || format!("{:.2}", speed_live.get())
-                    on:input=move |ev| {
-                        if let Ok(v) = event_target_value(&ev).parse::<f32>() {
-                            apply_speed(v);
-                        }
-                    }
-                    on:change=move |ev| {
-                        if let Ok(v) = event_target_value(&ev).parse::<f32>() {
-                            let v = v.clamp(0.1, 8.0);
-                            set_speed_live.set(v);
-                            ctx_speed_range.with(|ed| ed.video_speed = v);
-                        }
-                    }
-                />
-                <input
-                    class="speed-number"
-                    type="number"
-                    min="0.1"
-                    max="8"
-                    step="0.05"
-                    prop:value=move || format!("{:.2}", speed_live.get())
-                    on:change=move |ev| {
-                        if let Ok(v) = event_target_value(&ev).parse::<f32>() {
-                            let v = v.clamp(0.1, 8.0);
-                            set_speed_live.set(v);
-                            ctx_speed_number.with(|ed| ed.video_speed = v);
-                        }
-                    }
-                />
-                <span class="ctl-value">{move || format!("{:.2}×", speed_live.get())}</span>
-            </label>
+            {crate::components::speed_control(ctx, video_speed, |ed, v| {
+                ed.video_speed = v;
+            })}
             <label class="ctl ctl-check" title="Repetir al terminar">
                 <input
                     type="checkbox"
@@ -772,6 +691,31 @@ fn TimelineBoard() -> impl IntoView {
         (heading, selected, source_kind)
     });
 
+    // El cuerpo del inspector no se reconstruye en cada bump (eso rompería el
+    // arrastre de sliders y el foco al escribir texto). Solo se refresca cuando
+    // se pide explícitamente (restablecer, keyframes) o al cambiar de fotograma
+    // en un clip con animación de transformación.
+    let ctx_insp_data = ctx.clone();
+    let inspector_data = create_memo(move |_| {
+        let _ = ver.get();
+        // El contador forma parte del valor del memo: si solo se leyera, un
+        // refresh con el mismo fotograma no notificaría y los controles
+        // seguirían mostrando los valores anteriores.
+        let refresh = ctx_insp_data.inspector_ver.get();
+        let frame = ctx_insp_data.read(|ed| {
+            let keyed = ed
+                .timeline_sel
+                .and_then(|index| {
+                    ed.timeline
+                        .as_ref()
+                        .and_then(|timeline| timeline.clips.get(index))
+                })
+                .is_some_and(|clip| !clip.transform.is_empty());
+            keyed.then_some(ed.video_frame)
+        });
+        (refresh, frame)
+    });
+
     let ctx_play = ctx.clone();
     let ctx_split = ctx.clone();
     let ctx_delete = ctx.clone();
@@ -783,6 +727,8 @@ fn TimelineBoard() -> impl IntoView {
     let ctx_zoom_out = ctx.clone();
     let ctx_inspector = ctx.clone();
     let ctx_strip = ctx.clone();
+    let ctx_gif = ctx.clone();
+    let ctx_webm = ctx.clone();
 
     view! {
         <div class="timeline-bar">
@@ -853,6 +799,21 @@ fn TimelineBoard() -> impl IntoView {
                         {menu_button(open, "source", "Contenido")}
                         {menu_button(open, "play", "Reproducción")}
                         <div class="tl-spacer"></div>
+                        <button
+                            class="tl-btn tl-btn-wide"
+                            title="Exportar todo el timeline como GIF animado"
+                            on:click=move |_| {
+                                actions::exec(&ctx_gif, Command::VideoExportGif);
+                            }
+                        >{icon("download")}" GIF"</button>
+                        <button
+                            class="tl-btn tl-btn-wide"
+                            title="Exportar todo el timeline como vídeo WebM"
+                            on:click=move |_| {
+                                actions::exec(&ctx_webm, Command::VideoExportWebm);
+                            }
+                        >{icon("film")}" WebM"</button>
+                        <div class="tl-spacer"></div>
                         <span class="tl-counter">{move || counter.get()}</span>
                         <button
                             class="tl-btn"
@@ -875,6 +836,7 @@ fn TimelineBoard() -> impl IntoView {
                     </div>
                     {move || {
                         let (menu, selected, _source) = inspector_key.get();
+                        let _ = inspector_data.get();
                         let Some(menu) = menu else {
                             return ().into_view();
                         };

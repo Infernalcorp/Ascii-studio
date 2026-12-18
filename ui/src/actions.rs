@@ -25,6 +25,7 @@ pub enum Command {
     VideoPlayPause,
     VideoStop,
     VideoExportGif,
+    VideoExportWebm,
     AnimStart,
     AnimDemo,
     AnimPlayPause,
@@ -145,6 +146,27 @@ pub fn exec(ctx: &Ctx, cmd: Command) {
                     });
                 },
             );
+        }
+        Command::VideoExportWebm => {
+            if ctx.read(|ed| ed.video.is_none()) {
+                ctx.with(|ed| ed.status = "Abre un vídeo para exportar WebM".into());
+                return;
+            }
+            ctx.with(|ed| {
+                ed.pause_video();
+                ed.status = "Grabando vídeo WebM…".into();
+            });
+            let ctx2 = ctx.clone();
+            let cb_ctx = ctx.clone();
+            {
+                let ed = ctx2.ed.borrow();
+                io::export_video_webm(&ed, move |result| {
+                    cb_ctx.with(|ed| match result {
+                        Ok(name) => ed.status = format!("Vídeo WebM exportado: {name}"),
+                        Err(e) => ed.status = format!("WebM: {e}"),
+                    });
+                });
+            }
         }
         Command::AnimStart => {
             ctx.ed.borrow_mut().anim_start();

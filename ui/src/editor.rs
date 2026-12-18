@@ -2406,6 +2406,9 @@ pub struct Ctx {
     pub redraw_pending: Rc<std::cell::Cell<bool>>,
     pub preview_canvas: Rc<RefCell<Option<web_sys::HtmlCanvasElement>>>,
     pub preview_ver: Rc<std::cell::Cell<u32>>,
+    /// Señal para refrescar los controles del inspector del timeline tras
+    /// restablecer, fijar/quitar keyframes o cambiar de fotograma con claves.
+    pub inspector_ver: leptos::RwSignal<u32>,
 }
 
 impl Clone for Ctx {
@@ -2417,6 +2420,7 @@ impl Clone for Ctx {
             redraw_pending: self.redraw_pending.clone(),
             preview_canvas: self.preview_canvas.clone(),
             preview_ver: self.preview_ver.clone(),
+            inspector_ver: self.inspector_ver,
         }
     }
 }
@@ -2430,7 +2434,14 @@ impl Ctx {
             redraw_pending: Rc::new(std::cell::Cell::new(false)),
             preview_canvas: Rc::new(RefCell::new(None)),
             preview_ver: Rc::new(std::cell::Cell::new(u32::MAX)),
+            inspector_ver: leptos::create_rw_signal(0),
         }
+    }
+
+    /// Fuerza a reconstruir el contenido del inspector con los valores actuales.
+    pub fn refresh_inspector(&self) {
+        let next = self.inspector_ver.get_untracked().wrapping_add(1);
+        self.inspector_ver.set(next);
     }
 
     pub fn bump(&self) {

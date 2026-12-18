@@ -2895,3 +2895,79 @@ button:focus-visible {
   line-height: 1.6;
   color: #e8e8e8;
 }
+/* -------------------------------------------- sliders con número (inspector y paneles) */
+.ctl-live {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 6px;
+  min-width: 0;
+  height: auto;
+  padding: 2px 0;
+}
+
+.panel-content .ctl-live {
+  display: grid;
+  height: auto;
+  margin-bottom: 6px;
+}
+
+.ctl-live .ctl-label {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.panel-content .ctl-live .ctl-label {
+  width: auto;
+  flex: none;
+}
+
+.ctl-live > input[type="number"],
+.ctl-live .ctl-num-wrap {
+  justify-self: end;
+}
+
+.ctl-live .ctl-num-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.ctl-live .ctl-unit {
+  font-family: var(--mono);
+  font-size: 9px;
+  color: #8d8d8d;
+}
+
+.ctl-live input[type="number"],
+.panel-content .ctl-live input[type="number"] {
+  flex: none;
+  width: 62px;
+  min-width: 48px;
+  height: 22px;
+  padding: 1px 4px;
+  background: #111;
+  border: 1px solid var(--border-2);
+  border-radius: 3px;
+  color: #eee;
+  font-family: var(--mono);
+  font-size: 10px;
+  text-align: right;
+}
+
+.ctl-live input[type="range"],
+.panel-content .ctl-live input[type="range"] {
+  grid-column: 1 / -1;
+  flex: none;
+  width: 100%;
+  min-width: 0;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.tl-insp-row .ctl-live {
+  width: 205px;
+}
