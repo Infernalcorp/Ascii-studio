@@ -1,10 +1,11 @@
-# ASCII Studio 3.4
+# ASCII Studio 4.1.2
 
 Editor de arte ASCII para imagen, vídeo y animación, instalable y actualizable
 desde el launcher **Infernal Studio**.
 Está escrito en Rust: motor de conversión, celdas, capas, selecciones, historial y
-exportadores; la interfaz es Leptos (CSR → WebAssembly) sobre Canvas2D, sin
-dependencias de Python.
+exportadores; la interfaz es Leptos (CSR → WebAssembly) sobre Canvas2D.
+Es una única aplicación: no hay código ni dependencias de Python en el
+repositorio.
 
 ## Capturas
 
@@ -114,18 +115,15 @@ ui/src/components/   Shell, menús, paneles, modales y mesa de trabajo
 src-tauri/src/main.rs  Shell Tauri y guardado nativo
 ```
 
-## Alcance y siguiente fase
+## Estado
 
-La 3.4 cierra la accesibilidad de entrada: selector de color propio arrastrable,
-welcome con imagen/vídeo y editor de rampas de caracteres. La 4.0 «Video Lab»
-llevará el editor de vídeo con capas, máscaras, timeline multi-pista, keyframes
-de transformación y efectos de entrada/pulso/disolución.
-El proyecto anterior en Python (ASCII Video Studio 2.2.0) vive en
-`apps/ascii-video/`.
+La 4.1 añadió la auditoría de acciones, el GIF por lotes con progreso y los
+menús sin duplicados; la 4.1.2 es la compilación de verificación del canal de
+actualización. El editor de vídeo incluye timeline multi-pista, capas de texto y
+sólido, transformaciones, máscaras, fondos y efectos de entrada/pulso/disolución.
 
-## Apps de este repositorio
+## App del repositorio
 
 | App | Versión | Tecnología | Ruta | Tags de release |
 | --- | --- | --- | --- | --- |
 | ASCII Studio (imagen + vídeo + animación) | 4.1.2 | Rust + Leptos + Tauri | `src-tauri/`, `ui/` | `ascii-studio-v*` |
-| ASCII Video Studio (legacy) | 2.2.0 | Python + PyQt6 | `apps/ascii-video/` | `ascii-v*` |

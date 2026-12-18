@@ -1,1 +1,0 @@
-"""Paquete de interfaz gráfica."""

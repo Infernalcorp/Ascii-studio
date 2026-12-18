@@ -1,11 +1,5 @@
-.venv/
-build/
-out/
-output/
-__pycache__/
-*.pyc
-dist/ASCII Video Studio/
-dist/*.zip
+# Empaquetado de release
+/dist/
 
 # Tauri / Rust
 /target/
