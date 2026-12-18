@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.1.2 — «Verificación del canal»
+
+### Cambios
+
+- Sin cambios funcionales respecto a 4.1.1: nueva compilación para comprobar
+  el ciclo completo de publicación de la app, actualización y firma del
+  catálogo central y actualización desde el launcher de Infernal Studio.
+
 ## 4.1.1 — «Escritorio y fluidez»
 
 ### Corregido

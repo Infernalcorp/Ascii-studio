@@ -14,7 +14,7 @@ on:
       version:
         description: "Versión X.Y.Z"
         required: true
-        default: "4.1.1"
+        default: "4.1.2"
 
 permissions:
   contents: write
@@ -112,6 +112,12 @@ jobs:
             calibrado, capas, selección por objeto, animación por objetos con
             glifos que rotan y se mezclan, assets integrados y exportación a PNG,
             TXT, SVG, HTML, ANSI, GIF y WebM.
+
+            ### Novedades de la 4.1.2 «Verificación del canal»
+
+            - Nueva compilación de la misma app para verificar la publicación
+              automática, el catálogo firmado y la actualización desde el
+              launcher de Infernal Studio.
 
             ### Novedades de la 4.1.1 «Escritorio y fluidez»
 
