@@ -14,7 +14,7 @@ on:
       version:
         description: "Versión X.Y.Z"
         required: true
-        default: "4.2.1"
+        default: "4.2.2"
 
 permissions:
   contents: write
@@ -112,6 +112,23 @@ jobs:
             calibrado, capas, selección por objeto, animación por objetos con
             glifos que rotan y se mezclan, assets integrados y exportación a PNG,
             TXT, SVG, HTML, ANSI, GIF y WebM.
+
+            ### Novedades de la 4.2.2 «Vídeo WebM directo y controles en vivo»
+
+            - **Exportación directa de vídeo WebM** desde el timeline y la
+              animación (WebCodecs VP8 + empaquetado propio, sin ffmpeg), con
+              botones GIF/WebM en la barra del timeline y en los menús.
+            - **Sliders con campo numérico en el inspector** (Clip, Máscara,
+              Efecto, Contenido) y paneles de animación, con arrastre en vivo y
+              valores editables a mano.
+            - **Velocidad continua 0,10×–8,00×** para vídeo y animación.
+            - **Formas con clic derecho** (triángulo, rombo, estrella, flecha…)
+              con menú contextual y vista previa punteada.
+            - **Exportar HTML** muestra el código en un modal para copiarlo e
+              incrustarlo en una web.
+            - **Aviso de cambios sin guardar al cerrar** y Ctrl+S como guardado.
+            - **Corregidos** los clics de la bienvenida, los trazos abiertos del
+              lápiz/borrador y el refresco de los controles del inspector.
 
             ### Novedades de la 4.2.1 «Apertura fiable y captura rápida»
 

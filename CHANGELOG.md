@@ -1,5 +1,39 @@
 # Changelog
 
+## 4.2.2 — «Vídeo WebM directo y controles en vivo»
+
+### Añadido
+
+- **Exportación directa de vídeo WebM** desde el timeline (todos los clips,
+  pistas, máscaras, efectos y fondos) y desde animación, con WebCodecs (VP8) y
+  empaquetado WebM propio; sin ffmpeg. Botones GIF/WebM en la barra del
+  timeline y en los menús Archivo y Vídeo.
+- **Sliders con campo numérico** en el inspector de clip (Clip, Máscara,
+  Efecto, Contenido) y en los paneles de animación: arrastre en vivo y valor
+  editable a mano.
+- **Velocidad continua 0,10×–8,00×** para vídeo y animación, con slider y
+  campo numérico (sustituye los presets fijos).
+- **Formas con clic derecho**: Línea, Rectángulo, Elipse, Triángulo, Rombo,
+  Estrella y Flecha; menú contextual en el lienzo y en el botón de la caja de
+  herramientas, con vista previa punteada al arrastrar.
+- **Exportar HTML** guarda el archivo y abre un modal con el código listo para
+  copiar e incrustar en una web.
+- **Aviso de cambios sin guardar al cerrar**: la ventana pide confirmación y
+  Ctrl+S marca el proyecto como guardado.
+
+### Corregido
+
+- **Clics de la pantalla principal**: el listener global de pointerup ya no
+  reconstruye la interfaz al soltar el ratón; la bienvenida y los modales
+  vuelven a responder al primer clic.
+- **Lápiz y borrador no cierran los trazos abiertos**: al soltar solo se
+  completa el último tramo, sin repintar desde el inicio (una «C» ya no se
+  convierte en «O»).
+- **Restablecer, Quitar efecto y Restablecer máscara** refrescan los sliders y
+  el contador de keyframes del inspector (incluido al mover el playhead en
+  clips con animación).
+- **Campos numéricos fuera de rango** se normalizan al valor máximo/mínimo.
+
 ## 4.2.1 — «Apertura fiable y captura rápida»
 
 ### Corregido
