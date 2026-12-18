@@ -10,7 +10,7 @@ use crate::components::timeline::TimelineBar;
 use crate::editor::{Ctx, Modal, PanelTab};
 use crate::engine::ConvertMode;
 use crate::io;
-use crate::tools;
+use crate::tools::{self, ShapeKind};
 
 pub fn handle_file(ctx: &Ctx, file: File) {
     let name = file.name();
@@ -45,8 +45,10 @@ pub fn handle_file(ctx: &Ctx, file: File) {
                     ed.selection.reset(w, h);
                     ed.show_welcome = false;
                     ed.modal = Modal::None;
+                    ed.mark_saved();
                     ed.status = "Proyecto abierto".into();
                 });
+                crate::io::set_native_dirty(false);
                 ctx2.fit();
             }
             Err(e) => {
@@ -139,6 +141,7 @@ pub fn Workspace() -> impl IntoView {
     let ctx_down = ctx.clone();
     let on_down = move |ev: web_sys::PointerEvent| {
         ev.prevent_default();
+        ctx_down.with(|ed| ed.shape_menu = None);
         let mouse: &MouseEvent = ev.unchecked_ref();
         let (x, y) = (mouse.offset_x(), mouse.offset_y());
         let rulers = ctx_down.read(|ed| ed.view.show_rulers);
@@ -179,6 +182,19 @@ pub fn Workspace() -> impl IntoView {
         let factor = if ev.delta_y() < 0.0 { 1.14 } else { 0.88 };
         let (x, y) = (mouse.offset_x() as f32, mouse.offset_y() as f32);
         ctx_wheel.with(|ed| ed.zoom_at(factor, x, y));
+    };
+
+    let ctx_shape_menu = ctx.clone();
+    let on_context = move |ev: web_sys::MouseEvent| {
+        ev.prevent_default();
+        let (x, y) = (ev.offset_x() as f32, ev.offset_y() as f32);
+        ctx_shape_menu.with(|ed| {
+            ed.shape_menu = if ed.tool == tools::Tool::Shape {
+                Some((x, y))
+            } else {
+                None
+            };
+        });
     };
 
     let ctx_drop = ctx.clone();
@@ -328,6 +344,7 @@ pub fn Workspace() -> impl IntoView {
             <div
                 class="workspace-stage"
                 class:drag-over=move || drag_over.get()
+                on:contextmenu=on_context
                 on:dragover=move |ev| {
                     ev.prevent_default();
                     drag_over.set(true);
@@ -348,6 +365,52 @@ pub fn Workspace() -> impl IntoView {
                     on:contextmenu=move |ev| ev.prevent_default()
                 ></canvas>
                 {welcome}
+                {{
+                    let ctx_menu = ctx.clone();
+                    move || {
+                        let _ = ver.get();
+                        let Some((x, y)) = ctx_menu.read(|ed| ed.shape_menu) else {
+                            return ().into_view();
+                        };
+                        let ctx_click = ctx_menu.clone();
+                        view! {
+                            <div
+                                class="shape-menu"
+                                style=format!("left:{x}px;top:{y}px")
+                                on:pointerdown=move |ev| ev.stop_propagation()
+                                on:contextmenu=move |ev| ev.prevent_default()
+                            >
+                                <div class="shape-menu-title">"FORMA"</div>
+                                {ShapeKind::ALL
+                                    .iter()
+                                    .map(|kind| {
+                                        let kind = *kind;
+                                        let ctx_pick = ctx_click.clone();
+                                        view! {
+                                            <button
+                                                class="shape-menu-item"
+                                                on:click=move |_| {
+                                                    ctx_pick.with(|ed| {
+                                                        ed.opts.shape = kind;
+                                                        ed.shape_menu = None;
+                                                        ed.tool = tools::Tool::Shape;
+                                                        ed.status = format!("Forma: {}", kind.label());
+                                                    });
+                                                }
+                                            >
+                                                {kind.label()}
+                                            </button>
+                                        }
+                                    })
+                                    .collect_view()}
+                                <div class="shape-menu-hint">
+                                    "Clic derecho en el lienzo para cambiar de forma"
+                                </div>
+                            </div>
+                        }
+                        .into_view()
+                    }
+                }}
                 <div class="drop-badge">"SUELTA PARA IMPORTAR"</div>
                 <div class="stage-hud">
                     <span class="hud-cell">{move || {

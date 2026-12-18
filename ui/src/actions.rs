@@ -339,6 +339,8 @@ pub fn exec(ctx: &Ctx, cmd: Command) {
         Command::OpenProject => open_media(ctx, "project"),
         Command::SaveProject => {
             io::save_project(&ctx.ed.borrow());
+            ctx.ed.borrow_mut().mark_saved();
+            io::set_native_dirty(false);
             ctx.with(|ed| ed.status = "Proyecto guardado (.ascs.json)".into());
         }
         Command::ExportPng => {
@@ -357,8 +359,13 @@ pub fn exec(ctx: &Ctx, cmd: Command) {
             ctx.with(|ed| ed.status = "TXT exportado".into());
         }
         Command::ExportHtml => {
-            io::export_html(&ctx.ed.borrow());
-            ctx.with(|ed| ed.status = "HTML exportado".into());
+            let (file, html) = io::html_export(&ctx.ed.borrow());
+            io::download_text(&file, "text/html", &html);
+            ctx.with(|ed| {
+                ed.html_preview = html;
+                ed.modal = Modal::HtmlCode;
+                ed.status = format!("HTML exportado: {file}");
+            });
         }
         Command::ExportSvg => {
             io::export_svg(&ctx.ed.borrow());

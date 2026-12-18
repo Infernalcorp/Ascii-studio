@@ -58,6 +58,8 @@ pub enum Modal {
     About,
     Shortcuts,
     ConfirmNew,
+    CloseConfirm,
+    HtmlCode,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -227,6 +229,12 @@ pub struct Editor {
     pub ant: u32,
     pub pending_import_new: bool,
     pub show_welcome: bool,
+    /// Menú contextual de formas (posición relativa a la mesa de trabajo).
+    pub shape_menu: Option<(f32, f32)>,
+    /// Firma del documento en el último guardado/abertura de proyecto.
+    pub saved_marker: u64,
+    /// Código HTML de la última exportación para revisarlo en un modal.
+    pub html_preview: String,
     pub autosaved: bool,
     pub panning_space: bool,
     pub export_scale: u32,
@@ -285,6 +293,9 @@ impl Editor {
             ant: 0,
             pending_import_new: true,
             show_welcome: true,
+            shape_menu: None,
+            saved_marker: 0,
+            html_preview: String::new(),
             autosaved: false,
             panning_space: false,
             export_scale: 2,
@@ -423,6 +434,47 @@ impl Editor {
         self.toolbox.x = left;
         self.toolbox.y = top;
         self.toolbox_drag = Some((pointer.0 - left, pointer.1 - top));
+    }
+
+    /// Firma barata del documento para detectar cambios sin guardar.
+    pub fn doc_signature(&self) -> u64 {
+        let mut hash = 1_469_598_103_934_665_603u64;
+        let mut feed = |value: u64| {
+            hash ^= value;
+            hash = hash.wrapping_mul(1_099_511_628_211);
+        };
+        feed(self.doc.width as u64);
+        feed(self.doc.height as u64);
+        feed(self.doc.layers.len() as u64);
+        for layer in &self.doc.layers {
+            feed(layer.visible as u64);
+            feed(layer.locked as u64);
+            feed(layer.opacity.to_bits() as u64);
+            for cell in &layer.cells {
+                feed(cell.ch as u64);
+                feed(u32::from(cell.a) as u64);
+                feed(u32::from(cell.ba) as u64);
+                feed(
+                    (u32::from(cell.fg[0])
+                        | u32::from(cell.fg[1]) << 8
+                        | u32::from(cell.fg[2]) << 16) as u64,
+                );
+                feed(
+                    (u32::from(cell.bg[0])
+                        | u32::from(cell.bg[1]) << 8
+                        | u32::from(cell.bg[2]) << 16) as u64,
+                );
+            }
+        }
+        hash
+    }
+
+    pub fn mark_saved(&mut self) {
+        self.saved_marker = self.doc_signature();
+    }
+
+    pub fn is_dirty(&self) -> bool {
+        self.doc_signature() != self.saved_marker
     }
 
     pub fn seed_welcome(&mut self) {

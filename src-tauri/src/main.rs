@@ -1,7 +1,9 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use base64::Engine;
-use tauri::Manager;
+use tauri::{Emitter, Manager, State, WindowEvent};
 
 /// Guarda un archivo exportado con el diálogo nativo de Windows.
 /// `data` llega en base64 para no serializar arrays enormes por el IPC.
@@ -74,12 +76,44 @@ fn pick_media_blocking(kind: String) -> Result<Option<PickedFile>, String> {
     }))
 }
 
+#[derive(Default)]
+struct CloseState {
+    dirty: AtomicBool,
+    allow: AtomicBool,
+}
+
+#[tauri::command]
+fn set_dirty(state: State<'_, CloseState>, dirty: bool) {
+    state.dirty.store(dirty, Ordering::Relaxed);
+    if !dirty {
+        state.allow.store(false, Ordering::Relaxed);
+    }
+}
+
+#[tauri::command]
+fn confirm_close(app: tauri::AppHandle, state: State<'_, CloseState>) {
+    state.allow.store(true, Ordering::Relaxed);
+    app.exit(0);
+}
+
 fn main() {
     tauri::Builder::default()
+        .manage(CloseState::default())
+        .on_window_event(|window, event| {
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                let state = window.state::<CloseState>();
+                if state.dirty.load(Ordering::Relaxed) && !state.allow.load(Ordering::Relaxed) {
+                    api.prevent_close();
+                    let _ = window.emit("app://close-requested", ());
+                }
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             save_export,
             app_version,
-            pick_media
+            pick_media,
+            set_dirty,
+            confirm_close
         ])
         .setup(|app| {
             if let Some(window) = app.get_webview_window("main") {

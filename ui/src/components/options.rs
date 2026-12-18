@@ -10,19 +10,11 @@ use crate::editor::{Ctx, SelectMode};
 use crate::tools::{ShapeKind, Tool};
 
 fn shape_index(shape: ShapeKind) -> i32 {
-    match shape {
-        ShapeKind::Line => 0,
-        ShapeKind::Rect => 1,
-        ShapeKind::Ellipse => 2,
-    }
+    shape.index()
 }
 
 fn set_shape(ed: &mut crate::editor::Editor, value: i32) {
-    ed.opts.shape = match value {
-        1 => ShapeKind::Rect,
-        2 => ShapeKind::Ellipse,
-        _ => ShapeKind::Line,
-    };
+    ed.opts.shape = ShapeKind::from_index(value);
 }
 
 fn set_select_mode(ed: &mut crate::editor::Editor, value: i32) {
@@ -83,7 +75,10 @@ pub fn OptionsBar() -> impl IntoView {
                 {select_field(
                     &ctx_body,
                     "Forma",
-                    vec![("Línea", 0), ("Rectángulo", 1), ("Elipse", 2)],
+                    ShapeKind::ALL
+                        .iter()
+                        .map(|kind| (kind.label(), kind.index()))
+                        .collect(),
                     shape_index(opts.shape),
                     set_shape,
                 )}

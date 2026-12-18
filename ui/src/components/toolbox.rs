@@ -56,6 +56,7 @@ pub fn Toolbox() -> impl IntoView {
                 let ctx_drop = ctx_buttons.clone();
                 let ctx_draggable = ctx_drag_enabled.clone();
                 let ctx_drag_guard = ctx_drag_start.clone();
+                let ctx_right = ctx_buttons.clone();
                 view! {
                     <button
                         class="tool-btn"
@@ -88,6 +89,16 @@ pub fn Toolbox() -> impl IntoView {
                                 ed.tool = tool;
                                 ed.status = format!("{} ({})", tool.label(), tool.shortcut());
                             });
+                        }
+                        on:contextmenu=move |ev| {
+                            if tool == crate::tools::Tool::Shape {
+                                ev.prevent_default();
+                                ctx_right.with(|ed| {
+                                    ed.tool = tool;
+                                    ed.shape_menu = Some((18.0, 18.0));
+                                    ed.status = "Elige una forma".into();
+                                });
+                            }
                         }
                     >
                         {icon(tool.icon())}

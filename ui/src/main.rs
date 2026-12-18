@@ -114,11 +114,21 @@ fn install_picker_drag(ctx: Ctx) {
     });
     let ctx_up = ctx.clone();
     window_event_listener(ev::pointerup, move |_| {
-        ctx_up.with(|ed| {
-            if let Some(picker) = ed.picker.as_mut() {
-                picker.drag = None;
-            }
+        // Solo toca el estado si había un arrastre del selector. Hacer bump
+        // siempre reconstruía la interfaz al soltar el ratón y el navegador
+        // suprimía el click de los botones (bienvenida, paneles...).
+        let dragging = ctx_up.read(|ed| {
+            ed.picker
+                .as_ref()
+                .is_some_and(|picker| picker.drag.is_some())
         });
+        if dragging {
+            ctx_up.with(|ed| {
+                if let Some(picker) = ed.picker.as_mut() {
+                    picker.drag = None;
+                }
+            });
+        }
     });
 }
 
@@ -319,12 +329,21 @@ fn install_keyboard(ctx: Ctx) {
         let timeline_active = ctx_key.read(|ed| ed.timeline.is_some());
         match key.as_str() {
             "Escape" => {
-                let (picker, menu, modal, welcome) = ctx_key
-                    .read(|ed| (ed.picker.is_some(), ed.menu_open, ed.modal, ed.show_welcome));
+                let (picker, menu, shape_menu, modal, welcome) = ctx_key.read(|ed| {
+                    (
+                        ed.picker.is_some(),
+                        ed.menu_open,
+                        ed.shape_menu.is_some(),
+                        ed.modal,
+                        ed.show_welcome,
+                    )
+                });
                 if picker {
                     ctx_key.with(|ed| ed.close_picker());
                 } else if menu {
                     // El menú se cierra con su propio listener de Escape.
+                } else if shape_menu {
+                    ctx_key.with(|ed| ed.shape_menu = None);
                 } else if modal != Modal::None {
                     ctx_key.with(|ed| ed.modal = Modal::None);
                 } else if welcome {
@@ -458,8 +477,29 @@ fn install_keyboard(ctx: Ctx) {
 #[component]
 fn App() -> impl IntoView {
     let editor = Rc::new(RefCell::new(Editor::new()));
+    editor.borrow_mut().mark_saved();
     let ctx = Ctx::new(editor);
     provide_context(ctx.clone());
+
+    // Aviso de cierre con cambios sin guardar (coordinado con el backend).
+    {
+        let ctx_close = ctx.clone();
+        crate::io::listen_close_requested(move || {
+            ctx_close.with(|ed| ed.modal = Modal::CloseConfirm);
+        });
+        let ctx_dirty = ctx.clone();
+        spawn_local(async move {
+            let mut last = false;
+            loop {
+                gloo_timers::future::TimeoutFuture::new(400).await;
+                let dirty = ctx_dirty.ed.borrow().is_dirty();
+                if dirty != last {
+                    last = dirty;
+                    crate::io::set_native_dirty(dirty);
+                }
+            }
+        });
+    }
 
     install_keyboard(ctx.clone());
     install_toolbox_drag(ctx.clone());

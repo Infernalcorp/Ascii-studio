@@ -528,6 +528,58 @@ fn draw_drag_preview(
                     )
                     .ok();
                 }
+                crate::tools::ShapeKind::Triangle => {
+                    let cx = (sx + ex) / 2.0;
+                    let top = sy.min(ey);
+                    let bottom = sy.max(ey);
+                    let left = sx.min(ex);
+                    let right = sx.max(ex);
+                    g.move_to(cx, top);
+                    g.line_to(right, bottom);
+                    g.line_to(left, bottom);
+                    g.close_path();
+                }
+                crate::tools::ShapeKind::Diamond => {
+                    let cx = (sx + ex) / 2.0;
+                    let cy = (sy + ey) / 2.0;
+                    g.move_to(cx, sy.min(ey));
+                    g.line_to(sx.max(ex), cy);
+                    g.line_to(cx, sy.max(ey));
+                    g.line_to(sx.min(ex), cy);
+                    g.close_path();
+                }
+                crate::tools::ShapeKind::Star => {
+                    let cx = (sx + ex) / 2.0;
+                    let cy = (sy + ey) / 2.0;
+                    let rx = (sx - ex).abs() / 2.0;
+                    let ry = (sy - ey).abs() / 2.0;
+                    for i in 0..10 {
+                        let angle =
+                            -std::f64::consts::FRAC_PI_2 + i as f64 / 10.0 * std::f64::consts::TAU;
+                        let scale = if i % 2 == 0 { 1.0 } else { 0.42 };
+                        let px = cx + rx * scale * angle.cos();
+                        let py = cy + ry * scale * angle.sin();
+                        if i == 0 {
+                            g.move_to(px, py);
+                        } else {
+                            g.line_to(px, py);
+                        }
+                    }
+                    g.close_path();
+                }
+                crate::tools::ShapeKind::Arrow => {
+                    g.move_to(sx, sy);
+                    g.line_to(ex, ey);
+                    let angle = (ey - sy).atan2(ex - sx);
+                    let span = ((ex - sx).abs().max((ey - sy).abs()) * 0.35).clamp(2.0, 9.0);
+                    for side in [-0.55f64, 0.55] {
+                        g.move_to(ex, ey);
+                        g.line_to(
+                            ex - span * (angle + side).cos(),
+                            ey - span * (angle + side).sin(),
+                        );
+                    }
+                }
             }
             g.stroke();
             g.restore();

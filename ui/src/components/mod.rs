@@ -11,9 +11,6 @@ pub mod workspace;
 
 use leptos::*;
 
-use std::cell::Cell;
-use std::rc::Rc;
-
 use crate::actions::{self, Command};
 use crate::editor::{Ctx, Editor, PickerDrag};
 use crate::engine;
@@ -37,10 +34,9 @@ pub fn slider(
     max: i32,
     set: fn(&mut Editor, i32),
 ) -> View {
-    let ctx2 = ctx.clone();
+    let ctx_input = ctx.clone();
     let ctx_change = ctx.clone();
-    let last = Rc::new(Cell::new(0.0f64));
-    let last_input = last.clone();
+    let (live, set_live) = create_signal(value);
     view! {
         <label class="ctl ctl-slider" title=label>
             <span class="ctl-label">{label}</span>
@@ -48,25 +44,27 @@ pub fn slider(
                 type="range"
                 min=min
                 max=max
-                prop:value=value.to_string()
+                prop:value=move || live.get().to_string()
                 on:input=move |ev| {
                     if let Ok(v) = event_target_value(&ev).parse::<i32>() {
-                        // Actualiza el valor sin re-renderizar el input que se está
-                        // arrastrando; el cambio final sincroniza toda la UI.
-                        let now = js_sys::Date::now();
-                        if now - last_input.get() >= 40.0 {
-                            last_input.set(now);
-                            ctx2.with_silent(|ed| set(ed, v));
-                        }
+                        let v = v.clamp(min, max);
+                        set_live.set(v);
+                        // El editor se actualiza sin reconstruir la UI (para no
+                        // soltar el arrastre) y el valor visible va en vivo.
+                        ctx_input.with_silent(|ed| set(ed, v));
+                        let next = ctx_input.ver.get_untracked().wrapping_add(1);
+                        ctx_input.preview_ver.set(next);
                     }
                 }
                 on:change=move |ev| {
                     if let Ok(v) = event_target_value(&ev).parse::<i32>() {
+                        let v = v.clamp(min, max);
+                        set_live.set(v);
                         ctx_change.with(|ed| set(ed, v));
                     }
                 }
             />
-            <span class="ctl-value">{value}</span>
+            <span class="ctl-value">{move || live.get()}</span>
         </label>
     }
     .into_view()

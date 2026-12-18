@@ -52,6 +52,54 @@ pub fn tauri_available() -> bool {
 
 pub const PICK_CANCELLED: &str = "__cancelled__";
 
+#[wasm_bindgen]
+extern "C" {
+    #[wasm_bindgen(js_namespace = ["window", "__TAURI__", "event"], js_name = listen, catch)]
+    async fn tauri_listen(
+        event: &str,
+        handler: &Closure<dyn FnMut(JsValue)>,
+    ) -> Result<JsValue, JsValue>;
+}
+
+/// Avisa al backend de si hay cambios sin guardar para el cierre seguro.
+pub fn set_native_dirty(dirty: bool) {
+    if !tauri_available() {
+        return;
+    }
+    wasm_bindgen_futures::spawn_local(async move {
+        let args = js_sys::Object::new();
+        let _ = js_sys::Reflect::set(
+            &args,
+            &JsValue::from_str("dirty"),
+            &JsValue::from_bool(dirty),
+        );
+        let _ = tauri_invoke("set_dirty", args.into()).await;
+    });
+}
+
+/// Confirma el cierre aunque haya cambios sin guardar.
+pub fn confirm_close() {
+    if !tauri_available() {
+        return;
+    }
+    wasm_bindgen_futures::spawn_local(async move {
+        let _ = tauri_invoke("confirm_close", JsValue::UNDEFINED).await;
+    });
+}
+
+/// Escucha la petición de cierre de la ventana (cuando hay cambios sin guardar).
+pub fn listen_close_requested(cb: impl Fn() + 'static) {
+    if !tauri_available() {
+        return;
+    }
+    wasm_bindgen_futures::spawn_local(async move {
+        let handler = Closure::<dyn FnMut(JsValue)>::new(move |_| cb());
+        let _ = tauri_listen("app://close-requested", &handler).await;
+        // El listener vive toda la sesión.
+        handler.forget();
+    });
+}
+
 fn mime_for_name(name: &str) -> String {
     let lower = name.to_lowercase();
     let mime = if lower.ends_with(".mp4") {
@@ -766,7 +814,7 @@ pub fn export_ansi(ed: &Editor) {
     download_text(&format!("{}.ans", safe_name(&doc.name)), "text/plain", &out);
 }
 
-pub fn export_html(ed: &Editor) {
+pub fn html_export(ed: &Editor) -> (String, String) {
     let doc = &ed.doc;
     let mut body = String::new();
     for y in 0..doc.height {
@@ -808,11 +856,13 @@ pub fn export_html(ed: &Editor) {
         "<!doctype html>\n<html><head><meta charset=\"utf-8\"><title>{title}</title>\n<style>\nbody{{margin:0;background:#0b0b0b;display:flex;justify-content:center;padding:24px}}\npre{{font:12px/1.2 \"JetBrains Mono\",Consolas,monospace;color:#fff;margin:0}}\n</style></head><body><pre>{body}</pre></body></html>\n",
         title = escape_html(&doc.name)
     );
-    download_text(
-        &format!("{}.html", safe_name(&doc.name)),
-        "text/html",
-        &html,
-    );
+    let file = format!("{}.html", safe_name(&doc.name));
+    (file, html)
+}
+
+pub fn export_html(ed: &Editor) {
+    let (file, html) = html_export(ed);
+    download_text(&file, "text/html", &html);
 }
 
 pub fn export_svg(ed: &Editor) {

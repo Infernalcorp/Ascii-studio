@@ -75,6 +75,8 @@ pub fn Modals() -> impl IntoView {
         <CanvasSizeModal/>
         <AboutModal/>
         <ShortcutsModal/>
+        <CloseConfirmModal/>
+        <HtmlCodeModal/>
     }
 }
 
@@ -563,6 +565,96 @@ fn ShortcutsModal() -> impl IntoView {
         "Atajos de teclado",
         "Flujo de trabajo tipo Photoshop",
         "modal-shortcuts",
+        body,
+        footer,
+    )
+}
+
+#[component]
+fn CloseConfirmModal() -> impl IntoView {
+    let ctx = use_context::<Ctx>().expect("ctx");
+    let ctx_cancel = ctx.clone();
+    let ctx_close = ctx.clone();
+    let body = view! {
+        <div class="confirm-close">
+            <p class="confirm-close-text">
+                "Tienes cambios sin guardar. Si cierras ahora se perderán."
+            </p>
+            <p class="hint">
+                "Pulsa Ctrl+S para guardar el proyecto (.ascs.json) antes de cerrar."
+            </p>
+        </div>
+    }
+    .into_view();
+    let footer = view! {
+        <div class="modal-foot-row">
+            <span class="modal-hint">"Guardar: Ctrl+S · Exportar: menú Archivo"</span>
+            <button class="btn" on:click=move |_| ctx_cancel.with(|ed| ed.modal = Modal::None)>
+                "Cancelar"
+            </button>
+            <button class="btn primary danger" on:click=move |_| {
+                let _ = &ctx_close;
+                crate::io::confirm_close();
+            }>
+                "Cerrar sin guardar"
+            </button>
+        </div>
+    }
+    .into_view();
+    shell(
+        &ctx,
+        Modal::CloseConfirm,
+        "Cambios sin guardar",
+        "Confirma antes de salir",
+        "modal-small",
+        body,
+        footer,
+    )
+}
+
+#[component]
+fn HtmlCodeModal() -> impl IntoView {
+    let ctx = use_context::<Ctx>().expect("ctx");
+    let ver = ctx.ver;
+    let ctx_code = ctx.clone();
+    let code = move || {
+        let _ = ver.get();
+        ctx_code.read(|ed| ed.html_preview.clone())
+    };
+    let ctx_copy = ctx.clone();
+    let ctx_close = ctx.clone();
+    let body = view! {
+        <div class="html-preview-wrap">
+            <pre class="html-code">{code}</pre>
+        </div>
+    }
+    .into_view();
+    let footer = view! {
+        <div class="modal-foot-row">
+            <span class="modal-hint">"Copia el código y pégalo en tu página web."</span>
+            <button class="btn" on:click=move |_| {
+                let text = ctx_copy.read(|ed| ed.html_preview.clone());
+                if let Some(win) = web_sys::window() {
+                    let clip = win.navigator().clipboard();
+                    wasm_bindgen_futures::spawn_local(async move {
+                        let _ = wasm_bindgen_futures::JsFuture::from(clip.write_text(&text)).await;
+                    });
+                }
+            }>
+                "Copiar código"
+            </button>
+            <button class="btn primary" on:click=move |_| ctx_close.with(|ed| ed.modal = Modal::None)>
+                "Cerrar"
+            </button>
+        </div>
+    }
+    .into_view();
+    shell(
+        &ctx,
+        Modal::HtmlCode,
+        "Código HTML",
+        "Listo para incrustar en una página web",
+        "modal-html",
         body,
         footer,
     )

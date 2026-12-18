@@ -561,30 +561,59 @@ fn play_inspector(ctx: &Ctx) -> View {
     if !has_video {
         return note("Abre un vídeo para reproducirlo y ajustar la velocidad.");
     }
-    let speed_index = (video_speed * 100.0).round() as i32;
-    let ctx_speed = ctx.clone();
+    let ctx_speed_range = ctx.clone();
+    let ctx_speed_number = ctx.clone();
+    let ctx_speed_input = ctx.clone();
     let ctx_loop = ctx.clone();
     let ctx_fast = ctx.clone();
     let ctx_stop = ctx.clone();
+    let (speed_live, set_speed_live) = create_signal(video_speed);
+    let apply_speed = move |value: f32| {
+        let value = value.clamp(0.1, 8.0);
+        set_speed_live.set(value);
+        ctx_speed_input.with_silent(|ed| ed.video_speed = value);
+        let next = ctx_speed_input.ver.get_untracked().wrapping_add(1);
+        ctx_speed_input.preview_ver.set(next);
+    };
     view! {
         <div class="tl-insp-row">
-            <label class="ctl ctl-select" title="Velocidad de reproducción">
+            <label class="ctl ctl-slider" title="Velocidad de reproducción (0,1× – 8×)">
                 <span class="ctl-label">"Velocidad"</span>
-                <select on:change=move |ev| {
-                    if let Ok(v) = event_target_value(&ev).parse::<i32>() {
-                        ctx_speed.with(|ed| ed.video_speed = v as f32 / 100.0);
+                <input
+                    type="range"
+                    min="0.1"
+                    max="8"
+                    step="0.05"
+                    prop:value=move || format!("{:.2}", speed_live.get())
+                    on:input=move |ev| {
+                        if let Ok(v) = event_target_value(&ev).parse::<f32>() {
+                            apply_speed(v);
+                        }
                     }
-                }>
-                    {[(50i32, "0.5×"), (100, "1×"), (150, "1.5×"), (200, "2×")]
-                        .into_iter()
-                        .map(|(value, label)| {
-                            let selected = value == speed_index;
-                            view! {
-                                <option value=value.to_string() selected=selected>{label}</option>
-                            }
-                        })
-                        .collect_view()}
-                </select>
+                    on:change=move |ev| {
+                        if let Ok(v) = event_target_value(&ev).parse::<f32>() {
+                            let v = v.clamp(0.1, 8.0);
+                            set_speed_live.set(v);
+                            ctx_speed_range.with(|ed| ed.video_speed = v);
+                        }
+                    }
+                />
+                <input
+                    class="speed-number"
+                    type="number"
+                    min="0.1"
+                    max="8"
+                    step="0.05"
+                    prop:value=move || format!("{:.2}", speed_live.get())
+                    on:change=move |ev| {
+                        if let Ok(v) = event_target_value(&ev).parse::<f32>() {
+                            let v = v.clamp(0.1, 8.0);
+                            set_speed_live.set(v);
+                            ctx_speed_number.with(|ed| ed.video_speed = v);
+                        }
+                    }
+                />
+                <span class="ctl-value">{move || format!("{:.2}×", speed_live.get())}</span>
             </label>
             <label class="ctl ctl-check" title="Repetir al terminar">
                 <input

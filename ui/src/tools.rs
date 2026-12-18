@@ -110,16 +110,41 @@ pub enum ShapeKind {
     Line,
     Rect,
     Ellipse,
+    Triangle,
+    Diamond,
+    Star,
+    Arrow,
 }
 
 impl ShapeKind {
-    pub const ALL: [ShapeKind; 3] = [ShapeKind::Line, ShapeKind::Rect, ShapeKind::Ellipse];
+    pub const ALL: [ShapeKind; 7] = [
+        ShapeKind::Line,
+        ShapeKind::Rect,
+        ShapeKind::Ellipse,
+        ShapeKind::Triangle,
+        ShapeKind::Diamond,
+        ShapeKind::Star,
+        ShapeKind::Arrow,
+    ];
     pub fn label(self) -> &'static str {
         match self {
             ShapeKind::Line => "Línea",
             ShapeKind::Rect => "Rectángulo",
             ShapeKind::Ellipse => "Elipse",
+            ShapeKind::Triangle => "Triángulo",
+            ShapeKind::Diamond => "Rombo",
+            ShapeKind::Star => "Estrella",
+            ShapeKind::Arrow => "Flecha",
         }
+    }
+    pub fn from_index(index: i32) -> Self {
+        Self::ALL
+            .get(index.max(0) as usize)
+            .copied()
+            .unwrap_or(ShapeKind::Line)
+    }
+    pub fn index(self) -> i32 {
+        Self::ALL.iter().position(|kind| *kind == self).unwrap_or(0) as i32
     }
 }
 
@@ -289,6 +314,30 @@ pub fn flood_fill(ed: &mut crate::editor::Editor, x: usize, y: usize) {
     ed.status = format!("Relleno: {count} celdas");
 }
 
+fn shape_stroke(mut put: impl FnMut(i32, i32), x0: i32, y0: i32, x1: i32, y1: i32) {
+    let (mut cx, mut cy) = (x0, y0);
+    let dx = (x1 - x0).abs();
+    let sx = if x0 < x1 { 1 } else { -1 };
+    let dy = -(y1 - y0).abs();
+    let sy = if y0 < y1 { 1 } else { -1 };
+    let mut err = dx + dy;
+    loop {
+        put(cx, cy);
+        if cx == x1 && cy == y1 {
+            break;
+        }
+        let e2 = 2 * err;
+        if e2 >= dy {
+            err += dy;
+            cx += sx;
+        }
+        if e2 <= dx {
+            err += dx;
+            cy += sy;
+        }
+    }
+}
+
 pub fn apply_shape(ed: &mut crate::editor::Editor, x0: i32, y0: i32, x1: i32, y1: i32) {
     let cell = current_cell(ed);
     let kind = ed.opts.shape;
@@ -303,27 +352,15 @@ pub fn apply_shape(ed: &mut crate::editor::Editor, x0: i32, y0: i32, x1: i32, y1
         }
     };
     match kind {
-        ShapeKind::Line => {
-            let (mut cx, mut cy) = (x0, y0);
-            let dx = (x1 - x0).abs();
-            let sx = if x0 < x1 { 1 } else { -1 };
-            let dy = -(y1 - y0).abs();
-            let sy = if y0 < y1 { 1 } else { -1 };
-            let mut err = dx + dy;
-            loop {
-                put(cx, cy);
-                if cx == x1 && cy == y1 {
-                    break;
-                }
-                let e2 = 2 * err;
-                if e2 >= dy {
-                    err += dy;
-                    cx += sx;
-                }
-                if e2 <= dx {
-                    err += dx;
-                    cy += sy;
-                }
+        ShapeKind::Line => shape_stroke(&mut put, x0, y0, x1, y1),
+        ShapeKind::Arrow => {
+            shape_stroke(&mut put, x0, y0, x1, y1);
+            let angle = ((y1 - y0) as f32).atan2((x1 - x0) as f32);
+            let span = ((x1 - x0).abs().max((y1 - y0).abs()) as f32 * 0.35).clamp(2.0, 9.0);
+            for side in [-0.55f32, 0.55] {
+                let hx = x1 as f32 - span * (angle + side).cos();
+                let hy = y1 as f32 - span * (angle + side).sin();
+                shape_stroke(&mut put, x1, y1, hx.round() as i32, hy.round() as i32);
             }
         }
         ShapeKind::Rect => {
@@ -351,6 +388,48 @@ pub fn apply_shape(ed: &mut crate::editor::Editor, x0: i32, y0: i32, x1: i32, y1
                 let x = cx + rx * t.cos();
                 let y = cy + ry * t.sin();
                 put(x.round() as i32, y.round() as i32);
+            }
+        }
+        ShapeKind::Triangle => {
+            let cx = (x0 + x1) / 2;
+            let (ya, yb) = (y0.min(y1), y0.max(y1));
+            let (xa, xb) = (x0.min(x1), x0.max(x1));
+            shape_stroke(&mut put, cx, ya, xa, yb);
+            shape_stroke(&mut put, cx, ya, xb, yb);
+            shape_stroke(&mut put, xa, yb, xb, yb);
+        }
+        ShapeKind::Diamond => {
+            let (xa, xb) = (x0.min(x1), x0.max(x1));
+            let (ya, yb) = (y0.min(y1), y0.max(y1));
+            let cx = (xa + xb) / 2;
+            let cy = (ya + yb) / 2;
+            shape_stroke(&mut put, cx, ya, xb, cy);
+            shape_stroke(&mut put, xb, cy, cx, yb);
+            shape_stroke(&mut put, cx, yb, xa, cy);
+            shape_stroke(&mut put, xa, cy, cx, ya);
+        }
+        ShapeKind::Star => {
+            let (xa, xb) = (x0.min(x1), x0.max(x1));
+            let (ya, yb) = (y0.min(y1), y0.max(y1));
+            let cx = (xa + xb) as f32 / 2.0;
+            let cy = (ya + yb) as f32 / 2.0;
+            let rx = ((xb - xa) as f32 / 2.0).max(0.5);
+            let ry = ((yb - ya) as f32 / 2.0).max(0.5);
+            let points: Vec<(i32, i32)> = (0..10)
+                .map(|i| {
+                    let angle =
+                        -std::f32::consts::FRAC_PI_2 + i as f32 / 10.0 * std::f32::consts::TAU;
+                    let scale = if i % 2 == 0 { 1.0 } else { 0.42 };
+                    (
+                        (cx + rx * scale * angle.cos()).round() as i32,
+                        (cy + ry * scale * angle.sin()).round() as i32,
+                    )
+                })
+                .collect();
+            for i in 0..points.len() {
+                let a = points[i];
+                let b = points[(i + 1) % points.len()];
+                shape_stroke(&mut put, a.0, a.1, b.0, b.1);
             }
         }
     }
@@ -962,12 +1041,13 @@ pub fn on_up(ctx: &Ctx, sx: f32, sy: f32) {
                 ed.status = "Objeto movido".into();
             }
             DragKind::Pencil | DragKind::Eraser => {
-                // Repinta el trazo completo al soltar: garantiza continuidad
-                // aunque el navegador coalesca eventos de ratón.
+                // Completa solo el último tramo (del último punto pintado al
+                // punto de soltado). Repintar desde el inicio cerraba los trazos
+                // abiertos (una C se convertía en O).
                 paint_line(
                     &mut ed,
-                    drag.start.0,
-                    drag.start.1,
+                    drag.last.0,
+                    drag.last.1,
                     x,
                     y,
                     drag.kind == DragKind::Eraser,
