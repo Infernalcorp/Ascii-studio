@@ -37,8 +37,22 @@ struct PickedFile {
 
 /// Abre el diálogo nativo de Windows desde el backend (siempre en primer plano)
 /// y devuelve el archivo en base64 para reutilizar el flujo del frontend.
+/// Se ejecuta fuera del hilo de la ventana para que el diálogo nunca bloquee
+/// el WebView ni deje la promesa colgada.
 #[tauri::command]
-fn pick_media(kind: String) -> Result<Option<PickedFile>, String> {
+async fn pick_media(app: tauri::AppHandle, kind: String) -> Result<Option<PickedFile>, String> {
+    use tauri::Manager;
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.show();
+        let _ = window.unminimize();
+        let _ = window.set_focus();
+    }
+    tauri::async_runtime::spawn_blocking(move || pick_media_blocking(kind))
+        .await
+        .map_err(|error| format!("No se pudo abrir el diálogo: {error}"))?
+}
+
+fn pick_media_blocking(kind: String) -> Result<Option<PickedFile>, String> {
     let dialog = rfd::FileDialog::new().set_title("Abrir en ASCII Studio");
     let dialog = match kind.as_str() {
         "video" => dialog.add_filter("Vídeo", &["mp4", "webm", "mov", "m4v", "mkv", "ogv"]),
@@ -48,8 +62,7 @@ fn pick_media(kind: String) -> Result<Option<PickedFile>, String> {
     let Some(path) = dialog.pick_file() else {
         return Ok(None);
     };
-    let bytes = std::fs::read(&path)
-        .map_err(|e| format!("No se pudo leer el archivo: {e}"))?;
+    let bytes = std::fs::read(&path).map_err(|e| format!("No se pudo leer el archivo: {e}"))?;
     let name = path
         .file_name()
         .map(|value| value.to_string_lossy().to_string())

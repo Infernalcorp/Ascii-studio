@@ -13,14 +13,55 @@ fn close_menu(ctx: &Ctx) {
     ctx.with(|ed| ed.menu_open = false);
 }
 
+fn always(_ed: &Editor) -> bool {
+    true
+}
+
+fn has_source(ed: &Editor) -> bool {
+    ed.source.is_some()
+}
+
+fn has_video(ed: &Editor) -> bool {
+    ed.video.is_some()
+}
+
+fn has_anim(ed: &Editor) -> bool {
+    ed.anim.is_some()
+}
+
+fn has_exportable(ed: &Editor) -> bool {
+    ed.source.is_some() || ed.video.is_some() || ed.anim.is_some()
+}
+
 fn item(ctx: &Ctx, label: &'static str, key: &'static str, cmd: Command) -> View {
-    let ctx = ctx.clone();
+    item_enabled(ctx, label, key, cmd, always)
+}
+
+/// Ítem de menú que se habilita solo cuando el estado abierto lo permite.
+fn item_enabled(
+    ctx: &Ctx,
+    label: &'static str,
+    key: &'static str,
+    cmd: Command,
+    enabled: fn(&Editor) -> bool,
+) -> View {
+    let ctx_click = ctx.clone();
+    let ctx_enabled = ctx.clone();
     let ctx_close = ctx.clone();
     view! {
-        <button class="menu-item" on:click=move |_| {
-            actions::exec(&ctx, cmd);
-            close_menu(&ctx_close);
-        }>
+        <button
+            class="menu-item"
+            disabled=move || {
+                let _ = ctx_enabled.ver.get();
+                !ctx_enabled.read(enabled)
+            }
+            on:click=move |_| {
+                if ctx_click.read(enabled) {
+                    actions::exec(&ctx_click, cmd);
+                    close_menu(&ctx_close);
+                }
+            }
+        >
             <span class="mi-check"></span>
             <span class="mi-label">{label}</span>
             <span class="mi-key">{key}</span>
@@ -124,9 +165,73 @@ pub fn MenuBar() -> impl IntoView {
         sep(),
         item(
             &ctx_file,
-            "Guardar proyecto",
+            "Guardar proyecto .ascs.json",
             "Ctrl+S",
             Command::SaveProject,
+        ),
+        sep(),
+        item_enabled(
+            &ctx_file,
+            "Exportar PNG",
+            "Ctrl+E",
+            Command::ExportPng,
+            has_exportable,
+        ),
+        item_enabled(
+            &ctx_file,
+            "Exportar TXT",
+            "",
+            Command::ExportTxt,
+            has_exportable,
+        ),
+        item_enabled(
+            &ctx_file,
+            "Exportar HTML coloreado",
+            "",
+            Command::ExportHtml,
+            has_exportable,
+        ),
+        item_enabled(
+            &ctx_file,
+            "Exportar SVG",
+            "",
+            Command::ExportSvg,
+            has_exportable,
+        ),
+        item_enabled(
+            &ctx_file,
+            "Exportar ANSI",
+            "",
+            Command::ExportAnsi,
+            has_exportable,
+        ),
+        item_enabled(
+            &ctx_file,
+            "Exportar GIF (vídeo)",
+            "",
+            Command::VideoExportGif,
+            has_video,
+        ),
+        item_enabled(
+            &ctx_file,
+            "Exportar GIF (animación)",
+            "",
+            Command::AnimExportGif,
+            has_anim,
+        ),
+        item_enabled(
+            &ctx_file,
+            "Exportar WebM (animación)",
+            "",
+            Command::AnimExportWebm,
+            has_anim,
+        ),
+        sep(),
+        item(
+            &ctx_file,
+            "Copiar ASCII al portapapeles",
+            "Ctrl+Shift+C",
+            Command::CopyAscii,
         ),
     ];
 
@@ -144,22 +249,42 @@ pub fn MenuBar() -> impl IntoView {
 
     let ctx_img = ctx.clone();
     let image_items = vec![
-        item(
+        item_enabled(
             &ctx_img,
             "Ajustes de importación…",
             "",
             Command::ImportSettings,
+            has_source,
         ),
-        item(
+        item_enabled(
             &ctx_img,
             "Reconvertir desde la fuente",
             "",
             Command::Reconvert,
+            has_source,
         ),
         sep(),
-        item(&ctx_img, "Auto niveles", "", Command::AutoLevels),
-        item(&ctx_img, "Escala de grises", "", Command::Grayscale),
-        item(&ctx_img, "Invertir colores", "", Command::InvertColors),
+        item_enabled(
+            &ctx_img,
+            "Auto niveles",
+            "",
+            Command::AutoLevels,
+            has_source,
+        ),
+        item_enabled(
+            &ctx_img,
+            "Escala de grises",
+            "",
+            Command::Grayscale,
+            has_source,
+        ),
+        item_enabled(
+            &ctx_img,
+            "Invertir colores",
+            "",
+            Command::InvertColors,
+            has_source,
+        ),
         sep(),
         item(&ctx_img, "Tamaño del lienzo…", "", Command::ResizeCanvas),
     ];
@@ -230,19 +355,23 @@ pub fn MenuBar() -> impl IntoView {
 
     let ctx_video = ctx.clone();
     let video_items = vec![
-        item(
+        item(&ctx_video, "Abrir vídeo…", "", Command::OpenVideo),
+        sep(),
+        item_enabled(
             &ctx_video,
             "Reproducir / Pausar",
             "Espacio",
             Command::VideoPlayPause,
+            has_video,
         ),
-        item(&ctx_video, "Detener", "", Command::VideoStop),
+        item_enabled(&ctx_video, "Detener", "", Command::VideoStop, has_video),
         sep(),
-        item(
+        item_enabled(
             &ctx_video,
             "Exportar GIF animado",
             "",
             Command::VideoExportGif,
+            has_video,
         ),
     ];
 
@@ -268,61 +397,46 @@ pub fn MenuBar() -> impl IntoView {
             Command::AnimFromDocument,
         ),
         sep(),
-        item(&ctx_anim, "Reproducir / Pausar", "", Command::AnimPlayPause),
-        item(&ctx_anim, "Detener", "", Command::AnimStop),
-        item(&ctx_anim, "Cerrar animación", "", Command::AnimExit),
+        item_enabled(
+            &ctx_anim,
+            "Reproducir / Pausar",
+            "",
+            Command::AnimPlayPause,
+            has_anim,
+        ),
+        item_enabled(&ctx_anim, "Detener", "", Command::AnimStop, has_anim),
+        item_enabled(
+            &ctx_anim,
+            "Cerrar animación",
+            "",
+            Command::AnimExit,
+            has_anim,
+        ),
         sep(),
-        item(
+        item_enabled(
             &ctx_anim,
             "Quitar keyframe actual",
             "",
             Command::AnimRemoveKey,
+            has_anim,
         ),
         check_item(&ctx_anim, "Onion skin", "", Command::ToggleOnion, |ed| {
             ed.view.onion
         }),
         sep(),
-        item(
+        item_enabled(
             &ctx_anim,
             "Exportar GIF animado",
             "",
             Command::AnimExportGif,
+            has_anim,
         ),
-        item(&ctx_anim, "Exportar WebM", "", Command::AnimExportWebm),
-    ];
-
-    let ctx_exp = ctx.clone();
-    let export_items = vec![
-        item(
-            &ctx_exp,
-            "PNG de alta resolución",
-            "Ctrl+E",
-            Command::ExportPng,
-        ),
-        item(&ctx_exp, "Texto plano (.txt)", "", Command::ExportTxt),
-        item(&ctx_exp, "HTML coloreado", "", Command::ExportHtml),
-        item(&ctx_exp, "SVG vectorial", "", Command::ExportSvg),
-        item(&ctx_exp, "ANSI para terminal", "", Command::ExportAnsi),
-        sep(),
-        item(&ctx_exp, "GIF animado (vídeo)", "", Command::VideoExportGif),
-        item(
-            &ctx_exp,
-            "GIF animado (animación)",
-            "",
-            Command::AnimExportGif,
-        ),
-        item(
-            &ctx_exp,
-            "Vídeo WebM (animación)",
+        item_enabled(
+            &ctx_anim,
+            "Exportar WebM",
             "",
             Command::AnimExportWebm,
-        ),
-        sep(),
-        item(
-            &ctx_exp,
-            "Copiar ASCII al portapapeles",
-            "Ctrl+Shift+C",
-            Command::CopyAscii,
+            has_anim,
         ),
     ];
 
@@ -340,13 +454,26 @@ pub fn MenuBar() -> impl IntoView {
     let menu_view = menu_root("Ver", open, view_items);
     let menu_video = menu_root("Vídeo", open, video_items);
     let menu_anim = menu_root("Animación", open, anim_items);
-    let menu_exp = menu_root("Exportar", open, export_items);
     let menu_help = menu_root("Ayuda", open, help_items);
 
     let ctx_doc = ctx.clone();
     let doc_label = move || {
         let _ = ctx_doc.ver.get();
-        ctx_doc.read(|ed| format!("{} · {}×{}", ed.doc.name, ed.doc.width, ed.doc.height))
+        ctx_doc.read(|ed| {
+            let kind = if ed.anim.is_some() {
+                "animación"
+            } else if ed.video.is_some() {
+                "vídeo"
+            } else if ed.source.is_some() {
+                "imagen"
+            } else {
+                "lienzo"
+            };
+            format!(
+                "{} · {}×{} · {}",
+                ed.doc.name, ed.doc.width, ed.doc.height, kind
+            )
+        })
     };
 
     view! {
@@ -368,7 +495,6 @@ pub fn MenuBar() -> impl IntoView {
                 {menu_view}
                 {menu_video}
                 {menu_anim}
-                {menu_exp}
                 {menu_help}
             </nav>
             <div class="menubar-right">

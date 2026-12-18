@@ -36,6 +36,12 @@ pub fn SidePanels() -> impl IntoView {
     let ctx = use_context::<Ctx>().expect("ctx");
     let ver = ctx.ver;
     let ctx_body = ctx.clone();
+    // Solo reacciona al cambio de pestaña: los repintados por fotograma no
+    // reconstruyen el panel ni cierran sus desplegables.
+    let panel = create_memo(move |_| {
+        let _ = ver.get();
+        ctx_body.read(|ed| ed.panel)
+    });
 
     view! {
         <aside class="panels">
@@ -43,22 +49,13 @@ pub fn SidePanels() -> impl IntoView {
                 {tab_button(&ctx, PanelTab::Layers, "Capas", "layers")}
                 {tab_button(&ctx, PanelTab::Adjust, "Ajustes", "sliders")}
                 {tab_button(&ctx, PanelTab::History, "Historial", "history")}
-                {tab_button(&ctx, PanelTab::Export, "Exportar", "download")}
-                {tab_button(&ctx, PanelTab::Video, "Vídeo", "film")}
                 {tab_button(&ctx, PanelTab::Anim, "Animación", "timeline")}
             </div>
             <div class="panel-scroll">
-                {move || {
-                    let _ = ver.get();
-                    match ctx_body.read(|ed| ed.panel) {
-                        PanelTab::Layers => view! { <LayersPanel/> }.into_view(),
-                        PanelTab::Adjust => view! { <AdjustPanel/> }.into_view(),
-                        PanelTab::History => view! { <HistoryPanel/> }.into_view(),
-                        PanelTab::Export => view! { <ExportPanel/> }.into_view(),
-                        PanelTab::Video => view! { <VideoPanel/> }.into_view(),
-                        PanelTab::Anim => view! { <AnimPanel/> }.into_view(),
-                    }
-                }}
+                <Show when=move || panel.get() == PanelTab::Layers><LayersPanel/></Show>
+                <Show when=move || panel.get() == PanelTab::Adjust><AdjustPanel/></Show>
+                <Show when=move || panel.get() == PanelTab::History><HistoryPanel/></Show>
+                <Show when=move || panel.get() == PanelTab::Anim><AnimPanel/></Show>
             </div>
             <div class="panel-footer">
                 <span class="panel-footer-dot"></span>
@@ -354,6 +351,10 @@ fn AdjustPanel() -> impl IntoView {
         })
     };
 
+    let export_scale = ctx.read(|ed| ed.export_scale);
+    let export_transparent = ctx.read(|ed| ed.export_transparent);
+    let ctx_scale = ctx.clone();
+
     view! {
         <div class="panel-content">
             <div class="panel-section">
@@ -443,6 +444,23 @@ fn AdjustPanel() -> impl IntoView {
                     let ctx = ctx.clone();
                     move |_| actions::exec(&ctx, Command::ResizeCanvas)
                 }>"Tamaño del lienzo…"</button>
+                <div class="section-head" style="margin-top:14px"><span>"Exportar PNG"</span></div>
+                <label class="ctl ctl-select" title="Multiplicador de resolución del PNG">
+                    <span class="ctl-label">"Escala"</span>
+                    <select on:change=move |ev| {
+                        if let Ok(v) = event_target_value(&ev).parse::<u32>() {
+                            ctx_scale.with(|ed| ed.export_scale = v.clamp(1, 6));
+                        }
+                    }>
+                        {[1u32, 2, 3, 4, 6].into_iter().map(|scale| {
+                            let selected = scale == export_scale;
+                            view! {
+                                <option value=scale.to_string() selected=selected>{format!("{scale}x")}</option>
+                            }
+                        }).collect_view()}
+                    </select>
+                </label>
+                {check_box(&ctx, "Fondo transparente", export_transparent, |ed, v| ed.export_transparent = v)}
             </div>
         </div>
     }

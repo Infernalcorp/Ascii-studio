@@ -39,10 +39,17 @@ pub fn OptionsBar() -> impl IntoView {
     let ctx = use_context::<Ctx>().expect("ctx");
     let ver = ctx.ver;
 
+    let ctx_tool = ctx.clone();
+    let tool_now = create_memo(move |_| {
+        let _ = ver.get();
+        ctx_tool.read(|ed| ed.tool)
+    });
     let ctx_body = ctx.clone();
     let body = move || {
-        let _ = ver.get();
-        let (tool, opts) = ctx_body.read(|ed| (ed.tool, ed.opts.clone()));
+        // Solo se reconstruye al cambiar de herramienta; los repintados del
+        // lienzo no recrean los controles ni cierran sus desplegables.
+        let tool = tool_now.get();
+        let opts = ctx_body.read(|ed| ed.opts.clone());
         let body: View = match tool {
             Tool::Pencil => view! {
                 {char_field(&ctx_body, opts.ch)}

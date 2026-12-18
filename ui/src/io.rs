@@ -352,9 +352,36 @@ pub fn load_video(
         let settings = settings.clone();
         wasm_bindgen_futures::spawn_local(async move {
             let duration = resolve_video_duration(&video).await;
-            let result =
-                capture_video_playback(&video, &name, &settings, aspect, fps, duration, progress)
-                    .await;
+            // Captura por seek: salta directamente a cada marca temporal en vez
+            // de reproducir el vídeo en tiempo real. Es mucho más rápida.
+            let mut result = match duration {
+                Some(duration) => {
+                    capture_video_frames(
+                        &video,
+                        &name,
+                        &settings,
+                        aspect,
+                        fps,
+                        duration,
+                        progress.clone(),
+                    )
+                    .await
+                }
+                None => Err("El vídeo no declara su duración".into()),
+            };
+            // Respaldo para streams sin duración o seek no fiable.
+            if result.as_ref().map(|clip| clip.frames.len()).unwrap_or(0) < 2 {
+                result = capture_video_playback(
+                    &video,
+                    &name,
+                    &settings,
+                    aspect,
+                    fps,
+                    duration,
+                    progress.clone(),
+                )
+                .await;
+            }
             cleanup_video(&video, &url);
             if let Some(cb) = done.borrow_mut().take() {
                 cb(result);

@@ -697,30 +697,24 @@ fn start_anim_playback(ctx: Ctx, token: u64) {
     });
 }
 
-/// Abre archivos con el diálogo nativo del backend en escritorio y con el input
-/// oculto en el navegador.
-fn open_media(ctx: &Ctx, kind: &str) {
-    if !io::tauri_available() {
-        click_input(match kind {
-            "video" => "file-video",
-            "project" => "file-project",
-            _ => "file-image",
-        });
-        return;
-    }
-    let ctx = ctx.clone();
-    let fallback = kind.to_string();
-    io::pick_native_file(kind, move |result| match result {
-        Ok(file) => crate::components::workspace::handle_file(&ctx, file),
-        Err(error) if error == io::PICK_CANCELLED => {}
-        Err(error) => {
-            ctx.with(|ed| ed.status = format!("Diálogo nativo: {error} · usando selector interno"));
-            click_input(match fallback.as_str() {
-                "video" => "file-video",
-                "project" => "file-project",
-                _ => "file-image",
-            });
-        }
+/// Abre archivos con el selector del WebView (input oculto). Es más fiable que
+/// el diálogo nativo dentro de WebView2 y funciona igual en el navegador.
+fn open_media(_ctx: &Ctx, kind: &str) {
+    click_input(match kind {
+        "video" => "file-video",
+        "project" => "file-project",
+        _ => "file-image",
+    });
+}
+
+/// Abre directamente el selector de archivo del WebView (input oculto), sin
+/// pasar por el diálogo nativo. Es el camino más fiable para los accesos
+/// rápidos de la bienvenida.
+pub fn pick_quick(kind: &str) {
+    click_input(match kind {
+        "video" => "file-video",
+        "project" => "file-project",
+        _ => "file-image",
     });
 }
 

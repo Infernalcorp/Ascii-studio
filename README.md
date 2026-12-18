@@ -1,4 +1,4 @@
-# ASCII Studio 4.1.2
+# ASCII Studio 4.2.0
 
 Editor de arte ASCII para imagen, vídeo y animación, instalable y actualizable
 desde el launcher **Infernal Studio**.
@@ -117,13 +117,16 @@ src-tauri/src/main.rs  Shell Tauri y guardado nativo
 
 ## Estado
 
-La 4.1 añadió la auditoría de acciones, el GIF por lotes con progreso y los
-menús sin duplicados; la 4.1.2 es la compilación de verificación del canal de
-actualización. El editor de vídeo incluye timeline multi-pista, capas de texto y
-sólido, transformaciones, máscaras, fondos y efectos de entrada/pulso/disolución.
+La 4.2 añade la importación de vídeo por seek (mucho más rápida), la línea de
+tiempo estable con inspector de clip estilo CapCut (Clip, Máscara, Efecto,
+Contenido y Reproducción), los accesos de la bienvenida funcionales, menús
+contextuales que se habilitan según el archivo abierto y la eliminación de los
+paneles laterales de Vídeo y Exportar. El editor de vídeo incluye timeline
+multi-pista, capas de texto y sólido, transformaciones, máscaras, fondos y
+efectos de entrada/pulso/disolución.
 
 ## App del repositorio
 
 | App | Versión | Tecnología | Ruta | Tags de release |
 | --- | --- | --- | --- | --- |
-| ASCII Studio (imagen + vídeo + animación) | 4.1.2 | Rust + Leptos + Tauri | `src-tauri/`, `ui/` | `ascii-studio-v*` |
+| ASCII Studio (imagen + vídeo + animación) | 4.2.0 | Rust + Leptos + Tauri | `src-tauri/`, `ui/` | `ascii-studio-v*` |

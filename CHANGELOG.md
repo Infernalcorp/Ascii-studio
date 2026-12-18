@@ -1,5 +1,34 @@
 # Changelog
 
+## 4.2.0 — «Interfaz estable y edición en timeline»
+
+### Añadido
+
+- **Inspector de clip en la línea de tiempo** al estilo CapCut: pestañas
+  Clip (transformación y pista), Máscara, Efecto, Contenido y Reproducción
+  (velocidad, bucle y captura rápida) ancladas a la barra del timeline.
+- **Menú Archivo contextual**: incluye las exportaciones (PNG, TXT, HTML, SVG,
+  ANSI, GIF, WebM) y se habilitan según el tipo de contenido abierto; la
+  etiqueta del documento muestra si es imagen, vídeo, animación o lienzo.
+- **Exportación PNG** (escala y fondo transparente) movida a Ajustes → Documento.
+
+### Corregido
+
+- **Importación de vídeo mucho más rápida**: captura por seek fotograma a
+  fotograma en lugar de reproducir el vídeo en tiempo real, con respaldo en
+  tiempo real para streams sin duración.
+- **Botones de la bienvenida** («Abrir imagen» y «Abrir vídeo») ya abren el
+  selector de archivo; el diálogo nativo pasa a segundo plano y se ejecuta como
+  comando asíncrono sin bloquear el WebView.
+- **Reproducir/Pausar y demás botones del timeline funcionan con clic**: la
+  barra y los clips ya no se reconstruyen en cada fotograma; solo se actualizan
+  el icono, el contador y el playhead.
+- **Los menús desplegables (velocidad, pista, forma, color…) ya no se cierran
+  solos**: los paneles laterales y la barra de opciones se montan de forma
+  estable y reaccionan solo a cambios reales de pestaña o herramienta.
+- Eliminadas las pestañas laterales confusas de Vídeo y Exportar; sus funciones
+  viven ahora en la línea de tiempo y en el menú Archivo.
+
 ## 4.1.2 — «Verificación del canal»
 
 ### Cambios

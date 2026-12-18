@@ -27,8 +27,6 @@ pub enum PanelTab {
     Layers,
     Adjust,
     History,
-    Export,
-    Video,
     Anim,
 }
 
@@ -744,7 +742,6 @@ impl Editor {
         self.selection.reset(self.doc.width, self.doc.height);
         self.show_welcome = false;
         self.modal = Modal::None;
-        self.panel = PanelTab::Video;
         self.apply_video_frame(0);
         let frames = self.video_len();
         self.status = format!(
@@ -1390,10 +1387,8 @@ impl Editor {
         if self.video.is_some() {
             let frame = self.video_frame;
             self.apply_video_frame(frame);
-            self.panel = PanelTab::Video;
-        } else {
-            self.panel = PanelTab::Layers;
         }
+        self.panel = PanelTab::Layers;
         self.status = "Animación cerrada".into();
     }
 

@@ -220,9 +220,7 @@ pub fn Workspace() -> impl IntoView {
         if !ctx_welcome.read(|ed| ed.show_welcome) {
             return ().into_view();
         }
-        let ctx_open = ctx_welcome.clone();
         let ctx_new = ctx_welcome.clone();
-        let ctx_video = ctx_welcome.clone();
         let ctx_keys = ctx_welcome.clone();
         let ctx_close_x = ctx_welcome.clone();
         let ctx_close = ctx_welcome.clone();
@@ -247,11 +245,17 @@ pub fn Workspace() -> impl IntoView {
                         "Editor de arte ASCII para imagen, vídeo y animación. Motor shape-match calibrado, capas, selección inteligente, glifos animados y exportación para terminal, web y vídeo."
                     </p>
                     <div class="welcome-actions">
-                        <button class="btn primary big" on:click=move |_| actions::exec(&ctx_open, Command::OpenImage)>
+                        <button class="btn primary big" on:click=move |ev| {
+                            ev.stop_propagation();
+                            actions::pick_quick("image");
+                        }>
                             {icon("image")}
                             <span>"Abrir imagen"</span>
                         </button>
-                        <button class="btn big" on:click=move |_| actions::exec(&ctx_video, Command::OpenVideo)>
+                        <button class="btn big" on:click=move |ev| {
+                            ev.stop_propagation();
+                            actions::pick_quick("video");
+                        }>
                             {icon("film")}
                             <span>"Abrir vídeo"</span>
                         </button>

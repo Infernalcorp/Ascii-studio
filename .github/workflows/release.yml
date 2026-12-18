@@ -14,7 +14,7 @@ on:
       version:
         description: "Versión X.Y.Z"
         required: true
-        default: "4.1.2"
+        default: "4.2.0"
 
 permissions:
   contents: write
@@ -112,6 +112,18 @@ jobs:
             calibrado, capas, selección por objeto, animación por objetos con
             glifos que rotan y se mezclan, assets integrados y exportación a PNG,
             TXT, SVG, HTML, ANSI, GIF y WebM.
+
+            ### Novedades de la 4.2.0 «Interfaz estable y edición en timeline»
+
+            - **Importación de vídeo por seek**: mucho más rápida, sin esperar a
+              reproducir el vídeo entero.
+            - **Inspector de clip en la línea de tiempo** estilo CapCut: Clip,
+              Máscara, Efecto, Contenido y Reproducción (velocidad y bucle).
+            - **Botones de bienvenida y reproducción con clic ya funcionan**; la
+              barra del timeline y los paneles ya no se reconstruyen en cada
+              fotograma y los desplegables no se cierran solos.
+            - **Menú Archivo contextual** con exportaciones habilitadas según el
+              archivo abierto; fuera las pestañas laterales Vídeo y Exportar.
 
             ### Novedades de la 4.1.2 «Verificación del canal»
 
