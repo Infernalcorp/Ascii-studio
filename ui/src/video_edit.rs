@@ -41,18 +41,6 @@ pub enum ClipSource {
 }
 
 impl ClipSource {
-    pub fn is_video(&self) -> bool {
-        matches!(self, ClipSource::Video)
-    }
-
-    pub fn label(&self) -> &'static str {
-        match self {
-            ClipSource::Video => "Vídeo",
-            ClipSource::Text(_) => "Texto",
-            ClipSource::Solid(_) => "Sólido",
-        }
-    }
-
     pub fn short(&self) -> &'static str {
         match self {
             ClipSource::Video => "",
@@ -137,13 +125,6 @@ pub enum MaskShape {
 }
 
 impl MaskShape {
-    pub fn label(self) -> &'static str {
-        match self {
-            MaskShape::Ellipse => "Elipse",
-            MaskShape::Rect => "Rectángulo",
-        }
-    }
-
     pub fn from_index(index: i32) -> Self {
         if index == 1 {
             MaskShape::Rect
@@ -459,11 +440,6 @@ impl Timeline {
         indices
     }
 
-    /// Clip superior en `position` (el que recibe la selección y los cortes).
-    pub fn clip_index_at(&self, position: usize) -> Option<usize> {
-        self.clips_at(position).last().copied()
-    }
-
     /// Añade una pista vacía encima y devuelve su índice.
     pub fn add_track(&mut self) -> usize {
         self.tracks = (self.tracks + 1).min(8);
@@ -556,62 +532,124 @@ impl Timeline {
             false
         }
     }
+}
 
-    /// Mueve el clip `index` `delta` fotogramas (sin salir de 0).
-    pub fn move_clip(&mut self, index: usize, delta: i32) {
-        if let Some(clip) = self.clips.get_mut(index) {
-            let start = (clip.start as i32 + delta).max(0) as usize;
-            clip.start = start;
-        }
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mask_disabled_is_fully_visible() {
+        let mask = ClipMask::default();
+        assert_eq!(mask.alpha_at(0, 0, 20, 10), 1.0);
     }
 
-    /// Recorta el borde izquierdo `delta` fotogramas.
-    pub fn trim_start(&mut self, index: usize, delta: i32) {
-        if let Some(clip) = self.clips.get_mut(index) {
-            let is_video = clip.source.is_video();
-            let max_delta = clip.length.saturating_sub(1) as i32;
-            let min_delta = if is_video {
-                -(clip.source_in as i32)
-            } else {
-                -(clip.start as i32)
-            };
-            let delta = delta.clamp(min_delta, max_delta);
-            if delta >= 0 {
-                let d = delta as usize;
-                clip.start += d;
-                if is_video {
-                    clip.source_in += d;
-                }
-                clip.length -= d;
-            } else {
-                let d = (-delta) as usize;
-                clip.start = clip.start.saturating_sub(d);
-                if is_video {
-                    clip.source_in -= d;
-                }
-                clip.length += d;
-            }
-        }
+    #[test]
+    fn mask_ellipse_center_and_outside() {
+        let mask = ClipMask {
+            enabled: true,
+            ..ClipMask::default()
+        };
+        assert!((mask.alpha_at(50, 25, 100, 50) - 1.0).abs() < 1e-4);
+        assert!(mask.alpha_at(0, 0, 100, 50) < 0.01);
     }
 
-    /// Recorta/estira el borde derecho `delta` fotogramas.
-    pub fn trim_end(&mut self, index: usize, delta: i32) {
-        if let Some(clip) = self.clips.get_mut(index) {
-            let max_len = if clip.source.is_video() {
-                clip.source_len.saturating_sub(clip.source_in).max(1)
-            } else {
-                300
-            };
-            let next = (clip.length as i32 + delta).clamp(1, max_len as i32) as usize;
-            clip.length = next;
-        }
+    #[test]
+    fn grow_in_scales_from_zero_to_one() {
+        let fx = ClipEffect {
+            kind: ClipEffectKind::GrowIn,
+            duration: 4,
+            strength: 0.6,
+            seed: 0,
+        };
+        let start = fx.scale_at(0);
+        assert!(start > 0.0 && start < 1.0);
+        assert!((fx.alpha_at(0) - start).abs() < 1e-4);
+        assert!((fx.scale_at(3) - 1.0).abs() < 1e-4);
     }
 
-    pub fn total_source_frames(&self) -> usize {
-        self.clips
+    #[test]
+    fn pulse_oscillates_around_one() {
+        let fx = ClipEffect {
+            kind: ClipEffectKind::Pulse,
+            duration: 8,
+            strength: 0.6,
+            seed: 0,
+        };
+        assert!((fx.scale_at(0) - 1.0).abs() < 1e-4);
+        assert!((fx.scale_at(2) - 1.15).abs() < 1e-3);
+        assert!((fx.scale_at(6) - 0.85).abs() < 1e-3);
+    }
+
+    #[test]
+    fn dissolve_fades_in_over_duration() {
+        let fx = ClipEffect {
+            kind: ClipEffectKind::Dissolve,
+            duration: 4,
+            strength: 1.0,
+            seed: 7,
+        };
+        assert!(fx.dissolve_at(0) > 0.3);
+        assert!(fx.dissolve_at(0) > fx.dissolve_at(2));
+        assert_eq!(fx.dissolve_at(3), 0.0);
+        let n = dissolve_noise(3, 4, 7);
+        assert!((0.0..=1.0).contains(&n));
+        assert_eq!(n, dissolve_noise(3, 4, 7));
+    }
+
+    #[test]
+    fn text_cells_centers_glyph() {
+        let text = TextLayer {
+            text: "A".into(),
+            scale: 1,
+            ..TextLayer::default()
+        };
+        let cells = text_cells(&text, 11, 3);
+        let cell = cells[1 * 11 + 5];
+        assert_eq!(cell.ch, 'A');
+        assert_eq!(cell.a, 255);
+    }
+
+    #[test]
+    fn solid_cells_fill_with_color() {
+        let cells = solid_cells([10, 20, 30], 4, 3);
+        assert_eq!(cells.len(), 12);
+        assert!(cells
             .iter()
-            .map(|clip| clip.source_len)
-            .max()
-            .unwrap_or(0)
+            .all(|c| c.bg == [10, 20, 30] && c.ba == 255 && c.a > 0));
+    }
+
+    #[test]
+    fn timeline_split_distributes_frames_and_keys() {
+        let mut timeline = Timeline::new("v", 10);
+        timeline.clips[0].set_transform_key(
+            6,
+            Transform {
+                scale_x: 1.5,
+                ..Default::default()
+            },
+        );
+        let right = timeline.split_at(4).expect("split");
+        assert_eq!(timeline.clips.len(), 2);
+        assert_eq!(timeline.clips[0].length, 4);
+        assert_eq!(timeline.clips[1].start, 4);
+        assert_eq!(timeline.clips[1].length, 6);
+        assert_eq!(timeline.clips[1].source_in, 4);
+        assert_eq!(right, 1);
+        assert_eq!(timeline.clips[1].transform[0].frame, 2);
+    }
+
+    #[test]
+    fn timeline_clips_compose_bottom_to_top() {
+        let mut timeline = Timeline::new("v", 10);
+        let text = timeline.add_clip("t".into(), ClipSource::Text(TextLayer::default()), 0, 10, 0);
+        timeline.add_track();
+        let solid = timeline.add_clip("s".into(), ClipSource::Solid([1, 2, 3]), 0, 10, 1);
+        assert_eq!(timeline.clips_at(5), vec![0, text, solid]);
+        // La pista manda sobre el id: el texto (pista 0) se dibuja antes que
+        // el vídeo y el sólido, que están en la pista 1.
+        timeline.set_clip_track(0, 1);
+        assert_eq!(timeline.clips_at(5), vec![text, 0, solid]);
+        assert_eq!(timeline.clips_at(99), Vec::<usize>::new());
     }
 }

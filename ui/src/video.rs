@@ -16,18 +16,6 @@ pub struct VideoClip {
     pub rows: usize,
     /// Fotogramas por segundo usados al capturar y al reproducir.
     pub fps: f64,
-    /// Duración real del vídeo en segundos.
-    pub duration: f64,
     /// Fotogramas, cada uno con `cols * rows` celdas.
     pub frames: Vec<Vec<Cell>>,
-}
-
-impl VideoClip {
-    pub fn frame_count(&self) -> usize {
-        self.frames.len()
-    }
-
-    pub fn frame(&self, index: usize) -> Option<&[Cell]> {
-        self.frames.get(index).map(|f| f.as_slice())
-    }
 }

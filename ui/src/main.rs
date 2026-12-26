@@ -5,7 +5,6 @@
 //! Canvas2D. No hay backend: la app es portable y funciona en cualquier navegador
 //! moderno (y dentro de Tauri para el escritorio).
 
-#![allow(dead_code)]
 #![allow(unused_braces)]
 #![allow(clippy::too_many_arguments)]
 

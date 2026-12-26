@@ -1,5 +1,24 @@
 # Changelog
 
+## 4.2.3 — «Limpieza, pruebas y módulos»
+
+### Añadido
+
+- **21 tests unitarios** de la lógica pura: transformaciones y keyframes,
+  máscaras, efectos GrowIn/Pulse/Dissolve, capas de texto/sólido, timeline
+  multi-pista, `safe_name` y el muxer WebM. La CI ejecuta `cargo test`.
+- `editor/clip.rs` con todo el timeline de vídeo (~470 líneas) fuera de
+  `editor/mod.rs`.
+
+### Limpieza
+
+- Eliminado `#![allow(dead_code)]` global: 36 bloques de código muerto fuera
+  (GIF sincrónicos duplicados, `pick_native_file` obsoleto, `export_html`
+  antiguo, helpers sin uso, campos y variantes muertas).
+- Eliminados los paneles antiguos de vídeo y exportación (~700 líneas) que ya
+  no estaban montados en la interfaz.
+- `panels.rs` pasa a `components/panels/mod.rs`.
+
 ## 4.2.2 — «Vídeo WebM directo y controles en vivo»
 
 ### Añadido

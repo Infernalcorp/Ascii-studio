@@ -96,13 +96,6 @@ impl Tool {
             Tool::Zoom => "zoom",
         }
     }
-
-    pub fn is_selection(self) -> bool {
-        matches!(
-            self,
-            Tool::RectSelect | Tool::Lasso | Tool::Wand | Tool::Object
-        )
-    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -161,7 +154,6 @@ pub struct ToolOptions {
     pub text: String,
     pub select_mode: SelectMode,
     pub fill_bg: bool,
-    pub mono: bool,
 }
 
 impl Default for ToolOptions {
@@ -178,7 +170,6 @@ impl Default for ToolOptions {
             text: "ASCII".into(),
             select_mode: SelectMode::Replace,
             fill_bg: false,
-            mono: false,
         }
     }
 }
@@ -512,26 +503,6 @@ pub fn rect_mask(w: usize, h: usize, x0: i32, y0: i32, x1: i32, y1: i32) -> Vec<
     mask
 }
 
-pub fn ellipse_mask(w: usize, h: usize, x0: i32, y0: i32, x1: i32, y1: i32) -> Vec<u8> {
-    let mut mask = vec![0u8; w * h];
-    let (xa, xb) = (x0.min(x1), x0.max(x1));
-    let (ya, yb) = (y0.min(y1), y0.max(y1));
-    let cx = (xa + xb) as f32 / 2.0;
-    let cy = (ya + yb) as f32 / 2.0;
-    let rx = ((xb - xa) as f32 / 2.0).max(0.5);
-    let ry = ((yb - ya) as f32 / 2.0).max(0.5);
-    for y in 0..h {
-        for x in 0..w {
-            let nx = (x as f32 + 0.5 - cx) / rx;
-            let ny = (y as f32 + 0.5 - cy) / ry;
-            if nx * nx + ny * ny <= 1.0 {
-                mask[y * w + x] = 255;
-            }
-        }
-    }
-    mask
-}
-
 pub fn lasso_mask(w: usize, h: usize, points: &[(i32, i32)]) -> Vec<u8> {
     let mut mask = vec![0u8; w * h];
     if points.len() < 3 {
@@ -609,7 +580,7 @@ fn feather_mask(mask: &mut [u8], w: usize, h: usize, radius: u32) {
     mask.copy_from_slice(&current);
 }
 
-pub fn on_down(ctx: &Ctx, sx: f32, sy: f32, shift: bool, alt: bool, middle: bool) {
+pub fn on_down(ctx: &Ctx, sx: f32, sy: f32, _shift: bool, alt: bool, middle: bool) {
     let mut ed = ctx.ed.borrow_mut();
     let (x, y) = ed.screen_to_cell(sx, sy);
     let tool = if middle || ed.panning_space {
@@ -628,8 +599,6 @@ pub fn on_down(ctx: &Ctx, sx: f32, sy: f32, shift: bool, alt: bool, middle: bool
                 start_screen: (sx, sy),
                 lasso: Vec::new(),
                 layer_snapshot: None,
-                recorded: false,
-                shift,
                 alt,
                 move_mask: None,
                 object: None,
@@ -665,8 +634,6 @@ pub fn on_down(ctx: &Ctx, sx: f32, sy: f32, shift: bool, alt: bool, middle: bool
                         move_mask: None,
                         object: Some(index),
                         obj_start: base,
-                        recorded: true,
-                        shift,
                         alt,
                         base_mask: None,
                     });
@@ -705,8 +672,6 @@ pub fn on_down(ctx: &Ctx, sx: f32, sy: f32, shift: bool, alt: bool, middle: bool
                 start_screen: (sx, sy),
                 lasso: Vec::new(),
                 layer_snapshot: snapshot,
-                recorded: true,
-                shift,
                 alt,
                 move_mask: mask,
                 object: None,
@@ -730,8 +695,6 @@ pub fn on_down(ctx: &Ctx, sx: f32, sy: f32, shift: bool, alt: bool, middle: bool
                 start_screen: (sx, sy),
                 lasso: Vec::new(),
                 layer_snapshot: None,
-                recorded: true,
-                shift,
                 alt,
                 move_mask: None,
                 object: None,
@@ -759,8 +722,6 @@ pub fn on_down(ctx: &Ctx, sx: f32, sy: f32, shift: bool, alt: bool, middle: bool
                 start_screen: (sx, sy),
                 lasso: Vec::new(),
                 layer_snapshot: None,
-                recorded: true,
-                shift,
                 alt,
                 move_mask: None,
                 object: None,
@@ -784,8 +745,6 @@ pub fn on_down(ctx: &Ctx, sx: f32, sy: f32, shift: bool, alt: bool, middle: bool
                 start_screen: (sx, sy),
                 lasso: Vec::new(),
                 layer_snapshot: None,
-                recorded: true,
-                shift,
                 alt,
                 move_mask: None,
                 object: None,
@@ -808,8 +767,6 @@ pub fn on_down(ctx: &Ctx, sx: f32, sy: f32, shift: bool, alt: bool, middle: bool
                 start_screen: (sx, sy),
                 lasso: Vec::new(),
                 layer_snapshot: None,
-                recorded: true,
-                shift,
                 alt,
                 move_mask: None,
                 object: None,
@@ -832,8 +789,6 @@ pub fn on_down(ctx: &Ctx, sx: f32, sy: f32, shift: bool, alt: bool, middle: bool
                 start_screen: (sx, sy),
                 lasso: vec![(x, y)],
                 layer_snapshot: None,
-                recorded: true,
-                shift,
                 alt,
                 move_mask: None,
                 object: None,
@@ -1003,7 +958,6 @@ pub fn on_move(ctx: &Ctx, sx: f32, sy: f32) {
                 }
             }
         }
-        DragKind::Eyedropper => {}
     }
     drop(ed);
     ctx.schedule_redraw();
@@ -1063,24 +1017,4 @@ pub fn on_up(ctx: &Ctx, sx: f32, sy: f32) {
     };
     drop(ed);
     ctx.bump();
-}
-
-pub fn on_hover(ctx: &Ctx, x: i32, y: i32) {
-    let should = {
-        let mut ed = ctx.ed.borrow_mut();
-        let next = if ed.in_bounds(x, y) {
-            Some((x as usize, y as usize))
-        } else {
-            None
-        };
-        if ed.hover != next {
-            ed.hover = next;
-            true
-        } else {
-            false
-        }
-    };
-    if should {
-        ctx.schedule_redraw();
-    }
 }

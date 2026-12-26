@@ -812,50 +812,6 @@ pub fn draw_import_preview(canvas: &HtmlCanvasElement, ed: &Editor) {
     );
 }
 
-pub fn draw_layer_thumb(canvas: &HtmlCanvasElement, ed: &Editor, index: usize) {
-    let Some(g) = ctx2d(canvas) else { return };
-    let w = canvas.client_width().max(24) as f64;
-    let h = canvas.client_height().max(18) as f64;
-    let dpr = web_sys::window()
-        .map(|w| w.device_pixel_ratio())
-        .unwrap_or(1.0);
-    let pw = (w * dpr) as u32;
-    let ph = (h * dpr) as u32;
-    if canvas.width() != pw || canvas.height() != ph {
-        canvas.set_width(pw);
-        canvas.set_height(ph);
-    }
-    let _ = g.set_transform(dpr, 0.0, 0.0, dpr, 0.0, 0.0);
-    g.set_fill_style_str("#101010");
-    g.fill_rect(0.0, 0.0, w, h);
-    let Some(layer) = ed.doc.layers.get(index) else {
-        return;
-    };
-    let sx = w / ed.doc.width as f64;
-    let sy = h / ed.doc.height as f64;
-    let s = sx.min(sy);
-    let ox = (w - s * ed.doc.width as f64) / 2.0;
-    let oy = (h - s * ed.doc.height as f64) / 2.0;
-    for y in 0..ed.doc.height {
-        for x in 0..ed.doc.width {
-            let c = layer.at(x, y, ed.doc.width);
-            if c.a == 0 && c.ba == 0 {
-                continue;
-            }
-            let px = ox + x as f64 * s;
-            let py = oy + y as f64 * s;
-            if c.ba > 0 {
-                g.set_fill_style_str(&rgba(c.bg, c.ba as f64 / 255.0));
-                g.fill_rect(px, py, s + 0.4, s + 0.4);
-            }
-            if c.a > 0 {
-                g.set_fill_style_str(&rgba(c.fg, c.a as f64 / 255.0));
-                g.fill_rect(px, py, s + 0.4, s + 0.4);
-            }
-        }
-    }
-}
-
 // ---------------------------------------------------------------------------
 // Exportación
 // ---------------------------------------------------------------------------

@@ -2,10 +2,8 @@
 
 use wasm_bindgen::JsCast;
 
-use crate::editor::{Ctx, DragKind, Modal, PanelTab, SelectMode};
-use crate::engine::PALETTES;
+use crate::editor::{Ctx, Modal, PanelTab};
 use crate::io;
-use crate::model::Blend;
 
 use gloo_timers::future::TimeoutFuture;
 use wasm_bindgen_futures::spawn_local;
@@ -79,8 +77,6 @@ pub enum Command {
     ResizeCanvas,
     About,
     Shortcuts,
-    CloseModal,
-    FocusCanvas,
 }
 
 pub fn exec(ctx: &Ctx, cmd: Command) {
@@ -621,17 +617,6 @@ pub fn exec(ctx: &Ctx, cmd: Command) {
         Command::ResizeCanvas => ctx.with(|ed| ed.modal = Modal::CanvasSize),
         Command::About => ctx.with(|ed| ed.modal = Modal::About),
         Command::Shortcuts => ctx.with(|ed| ed.modal = Modal::Shortcuts),
-        Command::CloseModal => ctx.with(|ed| ed.modal = Modal::None),
-        Command::FocusCanvas => {
-            if let Some(el) = web_sys::window()
-                .and_then(|w| w.document())
-                .and_then(|d| d.get_element_by_id("workspace-canvas"))
-            {
-                if let Some(el) = el.dyn_ref::<web_sys::HtmlElement>() {
-                    let _ = el.focus();
-                }
-            }
-        }
     }
     ctx.bump();
 }
@@ -790,27 +775,6 @@ pub fn apply_tool_shortcut(ctx: &Ctx, key: &str) -> bool {
     true
 }
 
-pub fn cycle_palette(ctx: &Ctx, delta: i32) {
-    ctx.with(|ed| {
-        let n = PALETTES.len() as i32;
-        let next = (ed.import.palette as i32 + delta).rem_euclid(n) as usize;
-        ed.import.palette = next;
-        ed.status = format!("Paleta: {}", PALETTES[next].name);
-    });
-}
-
-pub fn set_select_mode(ctx: &Ctx, mode: SelectMode) {
-    ctx.with(|ed| ed.opts.select_mode = mode);
-}
-
-pub fn set_blend(ctx: &Ctx, blend: Blend) {
-    ctx.with(|ed| {
-        if let Some(layer) = ed.doc.active_layer_mut() {
-            layer.blend = blend;
-        }
-    });
-}
-
 pub fn set_layer_visibility(ctx: &Ctx, index: usize, visible: bool) {
     ctx.with(|ed| {
         if let Some(layer) = ed.doc.layers.get_mut(index) {
@@ -834,30 +798,5 @@ pub fn set_layer_locked(ctx: &Ctx, index: usize, locked: bool) {
         } else {
             "Capa desbloqueada".into()
         };
-    });
-}
-
-pub fn toggle_modal(ctx: &Ctx, modal: Modal) {
-    ctx.with(|ed| {
-        ed.modal = if ed.modal == modal {
-            Modal::None
-        } else {
-            modal
-        };
-    });
-}
-
-pub fn cancel_drag(ctx: &Ctx) {
-    ctx.with(|ed| {
-        if let Some(drag) = ed.drag.take() {
-            if drag.kind == DragKind::Move {
-                if let Some(snapshot) = drag.layer_snapshot {
-                    if let Some(layer) = ed.doc.active_layer_mut() {
-                        layer.cells = snapshot;
-                    }
-                }
-            }
-        }
-        ed.status = "Cancelado".into();
     });
 }

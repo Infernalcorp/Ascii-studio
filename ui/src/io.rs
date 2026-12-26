@@ -3,7 +3,6 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use base64::Engine;
 use serde::{Deserialize, Serialize};
 use wasm_bindgen::prelude::*;
 use wasm_bindgen::JsCast;
@@ -50,8 +49,6 @@ pub fn tauri_available() -> bool {
         .unwrap_or(false)
 }
 
-pub const PICK_CANCELLED: &str = "__cancelled__";
-
 #[wasm_bindgen]
 extern "C" {
     #[wasm_bindgen(js_namespace = ["window", "__TAURI__", "event"], js_name = listen, catch)]
@@ -97,82 +94,6 @@ pub fn listen_close_requested(cb: impl Fn() + 'static) {
         let _ = tauri_listen("app://close-requested", &handler).await;
         // El listener vive toda la sesión.
         handler.forget();
-    });
-}
-
-fn mime_for_name(name: &str) -> String {
-    let lower = name.to_lowercase();
-    let mime = if lower.ends_with(".mp4") {
-        "video/mp4"
-    } else if lower.ends_with(".webm") {
-        "video/webm"
-    } else if lower.ends_with(".mov") {
-        "video/quicktime"
-    } else if lower.ends_with(".mkv") {
-        "video/x-matroska"
-    } else if lower.ends_with(".ogv") {
-        "video/ogg"
-    } else if lower.ends_with(".json") || lower.ends_with(".ascs") {
-        "application/json"
-    } else if lower.ends_with(".jpg") || lower.ends_with(".jpeg") {
-        "image/jpeg"
-    } else if lower.ends_with(".webp") {
-        "image/webp"
-    } else if lower.ends_with(".gif") {
-        "image/gif"
-    } else if lower.ends_with(".bmp") {
-        "image/bmp"
-    } else {
-        "image/png"
-    };
-    mime.to_string()
-}
-
-/// Abre el diálogo nativo del backend Tauri y entrega el archivo como `File`
-/// para reutilizar exactamente el mismo flujo que el input del navegador.
-pub fn pick_native_file(kind: &str, cb: impl FnOnce(Result<File, String>) + 'static) {
-    let kind = kind.to_string();
-    wasm_bindgen_futures::spawn_local(async move {
-        let args = js_sys::Object::new();
-        let _ = js_sys::Reflect::set(&args, &JsValue::from_str("kind"), &JsValue::from_str(&kind));
-        match tauri_invoke("pick_media", args.into()).await {
-            Ok(value) => {
-                if value.is_null() || value.is_undefined() {
-                    cb(Err(PICK_CANCELLED.to_string()));
-                    return;
-                }
-                let name = js_sys::Reflect::get(&value, &JsValue::from_str("name"))
-                    .ok()
-                    .and_then(|field| field.as_string())
-                    .unwrap_or_else(|| "archivo".to_string());
-                let data = js_sys::Reflect::get(&value, &JsValue::from_str("data"))
-                    .ok()
-                    .and_then(|field| field.as_string())
-                    .unwrap_or_default();
-                let bytes = match base64::engine::general_purpose::STANDARD.decode(data.as_bytes())
-                {
-                    Ok(bytes) => bytes,
-                    Err(error) => {
-                        cb(Err(format!("Archivo inválido: {error}")));
-                        return;
-                    }
-                };
-                let array = js_sys::Uint8Array::from(bytes.as_slice());
-                let parts = js_sys::Array::new();
-                parts.push(&array);
-                let options = web_sys::FilePropertyBag::new();
-                options.set_type(&mime_for_name(&name));
-                match web_sys::File::new_with_u8_array_sequence_and_options(&parts, &name, &options)
-                {
-                    Ok(file) => cb(Ok(file)),
-                    Err(_) => cb(Err("No se pudo preparar el archivo".into())),
-                }
-            }
-            Err(error) => cb(Err(format!(
-                "No se pudo abrir el diálogo: {}",
-                error.as_string().unwrap_or_default()
-            ))),
-        }
     });
 }
 
@@ -515,7 +436,6 @@ async fn capture_video_frames(
         cols,
         rows,
         fps,
-        duration,
         frames,
     })
 }
@@ -577,7 +497,6 @@ async fn capture_video_playback(
         cols,
         rows,
         fps: effective_fps,
-        duration: captured_duration,
         frames,
     })
 }
@@ -860,11 +779,6 @@ pub fn html_export(ed: &Editor) -> (String, String) {
     (file, html)
 }
 
-pub fn export_html(ed: &Editor) {
-    let (file, html) = html_export(ed);
-    download_text(&file, "text/html", &html);
-}
-
 pub fn export_svg(ed: &Editor) {
     let doc = &ed.doc;
     let cw = 8usize;
@@ -954,61 +868,6 @@ pub fn export_png(
         download_bytes(&name, "image/png", &bytes);
         cb(Ok(()));
     });
-}
-
-/// Exporta todos los fotogramas del vídeo como GIF animado. La escala se elige
-/// para que el GIF no supere ~560 px de ancho.
-pub fn export_gif(ed: &Editor) -> Result<String, String> {
-    let clip = ed.video.as_ref().ok_or("No hay vídeo cargado")?;
-    let frames_len = ed.video_len();
-    if frames_len == 0 {
-        return Err("El vídeo no tiene fotogramas".into());
-    }
-    let base_w = clip.cols * engine::GW;
-    let scale = (560usize / base_w.max(1)).clamp(1, 2) as u32;
-    let width = (base_w * scale as usize).max(1) as u16;
-    let height = (clip.rows * engine::GH * scale as usize).max(1) as u16;
-    let delay = ((100.0 / clip.fps.max(1.0)).round() as u16).max(2);
-
-    let mut out: Vec<u8> = Vec::new();
-    {
-        let mut encoder =
-            gif::Encoder::new(&mut out, width, height, &[]).map_err(|e| format!("GIF: {e}"))?;
-        encoder
-            .set_repeat(gif::Repeat::Infinite)
-            .map_err(|e| format!("GIF: {e}"))?;
-        for index in 0..frames_len {
-            let Some((cells, cols, rows)) = ed.video_cells_at(index) else {
-                continue;
-            };
-            let mut doc = Doc::new(cols, rows);
-            doc.bg = ed.import.bg;
-            if let Some(layer) = doc.active_layer_mut() {
-                layer.cells = cells;
-            }
-            let canvas = crate::render::render_doc_canvas(&doc, scale, false)
-                .ok_or("No se pudo dibujar un fotograma")?;
-            let ctx = canvas
-                .get_context("2d")
-                .ok()
-                .flatten()
-                .and_then(|c| c.dyn_into::<CanvasRenderingContext2d>().ok())
-                .ok_or("No hay contexto 2D")?;
-            let data = ctx
-                .get_image_data(0.0, 0.0, width as f64, height as f64)
-                .map_err(|_| "No se pudieron leer los píxeles del GIF".to_string())?;
-            let mut rgba = data.data();
-            let mut frame = gif::Frame::from_rgba_speed(width, height, &mut rgba, 30);
-            frame.delay = delay;
-            encoder
-                .write_frame(&frame)
-                .map_err(|e| format!("GIF: {e}"))?;
-        }
-    }
-
-    let name = format!("{}.gif", safe_name(&clip.name));
-    download_bytes(&name, "image/gif", &out);
-    Ok(name)
 }
 
 /// Escritor compartido para que el GIF se pueda generar por lotes sin bloquear
@@ -1209,60 +1068,6 @@ async fn export_anim_gif_task(
     let file = format!("{name}.gif");
     download_bytes(&file, "image/gif", &bytes);
     Ok(file)
-}
-
-/// Exporta toda la animación (objetos + glifos) como GIF.
-pub fn export_anim_gif(ed: &Editor) -> Result<String, String> {
-    let anim = ed.anim.as_ref().ok_or("No hay proyecto de animación")?;
-    if anim.objects.is_empty() {
-        return Err("Añade al menos un objeto a la animación".into());
-    }
-    if anim.len() > 300 {
-        return Err("Máximo 300 fotogramas para GIF; baja la duración".into());
-    }
-    let base_w = anim.cols * engine::GW;
-    let scale = (620usize / base_w.max(1)).clamp(1, 3) as u32;
-    let width = (base_w * scale as usize).max(1) as u16;
-    let height = (anim.rows * engine::GH * scale as usize).max(1) as u16;
-    let delay = ((100.0 / anim.fps.max(1.0)).round() as u16).max(2);
-
-    let mut out: Vec<u8> = Vec::new();
-    {
-        let mut encoder =
-            gif::Encoder::new(&mut out, width, height, &[]).map_err(|e| format!("GIF: {e}"))?;
-        encoder
-            .set_repeat(gif::Repeat::Infinite)
-            .map_err(|e| format!("GIF: {e}"))?;
-        for index in 0..anim.len() {
-            let cells = anim.compose(index);
-            let mut doc = Doc::new(anim.cols, anim.rows);
-            doc.bg = anim.bg;
-            if let Some(layer) = doc.active_layer_mut() {
-                layer.cells = cells;
-            }
-            let canvas = crate::render::render_doc_canvas(&doc, scale, false)
-                .ok_or("No se pudo dibujar un fotograma")?;
-            let ctx = canvas
-                .get_context("2d")
-                .ok()
-                .flatten()
-                .and_then(|c| c.dyn_into::<CanvasRenderingContext2d>().ok())
-                .ok_or("No hay contexto 2D")?;
-            let data = ctx
-                .get_image_data(0.0, 0.0, width as f64, height as f64)
-                .map_err(|_| "No se pudieron leer los píxeles del GIF".to_string())?;
-            let mut rgba = data.data();
-            let mut frame = gif::Frame::from_rgba_speed(width, height, &mut rgba, 30);
-            frame.delay = delay;
-            encoder
-                .write_frame(&frame)
-                .map_err(|e| format!("GIF: {e}"))?;
-        }
-    }
-
-    let name = format!("{}.gif", safe_name(&anim.name));
-    download_bytes(&name, "image/gif", &out);
-    Ok(name)
 }
 
 #[wasm_bindgen]
@@ -1780,10 +1585,45 @@ pub fn copy_ascii(ed: &Editor) {
     }
 }
 
-pub fn import_settings_json(settings: &ImportSettings) -> String {
-    serde_json::to_string_pretty(settings).unwrap_or_default()
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-pub fn color_hex(c: [u8; 3]) -> String {
-    engine::hex(c)
+    #[test]
+    fn safe_name_cleans_dangerous_names() {
+        assert_eq!(safe_name("- Faith video!.mp4"), "Faith video__mp4");
+        assert_eq!(safe_name("  ---  "), "ascii-studio");
+        assert_eq!(safe_name(""), "ascii-studio");
+        assert_eq!(safe_name("foto.png"), "foto_png");
+    }
+
+    #[test]
+    fn mux_webm_writes_ebml_and_webm_doctype() {
+        let frames = vec![
+            EncodedFrame {
+                data: vec![1, 2, 3, 4],
+                keyframe: true,
+                timestamp_us: 0.0,
+            },
+            EncodedFrame {
+                data: vec![5, 6, 7, 8],
+                keyframe: false,
+                timestamp_us: 200_000.0,
+            },
+        ];
+        let bytes = mux_webm(&frames, 320, 180, 200.0);
+        assert_eq!(&bytes[..4], &[0x1A, 0x45, 0xDF, 0xA3]);
+        assert!(bytes.windows(4).any(|w| w == b"webm"));
+        assert!(bytes.windows(12).any(|w| w == b"ASCII Studio"));
+        assert!(bytes.windows(4).any(|w| w == [0x1F, 0x43, 0xB6, 0x75])); // Cluster
+        assert!(bytes.windows(4).any(|w| w == [0x1C, 0x53, 0xBB, 0x6B])); // Cues
+        assert!(bytes.len() > 100);
+    }
+
+    #[test]
+    fn mux_webm_without_frames_is_still_valid_header() {
+        let bytes = mux_webm(&[], 64, 32, 100.0);
+        assert_eq!(&bytes[..4], &[0x1A, 0x45, 0xDF, 0xA3]);
+        assert!(bytes.windows(4).any(|w| w == b"webm"));
+    }
 }

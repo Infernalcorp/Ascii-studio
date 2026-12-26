@@ -15,78 +15,54 @@ pub const GH: usize = 12;
 const FONT: &str = "'JetBrains Mono', 'Cascadia Mono', Consolas, monospace";
 
 pub struct Charset {
-    pub id: &'static str,
     pub name: &'static str,
     pub glyphs: &'static str,
-    pub note: &'static str,
 }
 
 pub const CHARSETS: &[Charset] = &[
     Charset {
-        id: "tonos",
         name: "Tonos clásicos",
         glyphs: " .:-=+*#%@",
-        note: "Rampa tradicional de 10 niveles",
     },
     Charset {
-        id: "ascii",
         name: "ASCII extendido",
         glyphs: " .,:;i1tfLCG08@",
-        note: "Más granularidad para fotografía",
     },
     Charset {
-        id: "bloques",
         name: "Bloques",
         glyphs: " ░▒▓█",
-        note: "Cinco densidades, look de terminal",
     },
     Charset {
-        id: "finos",
         name: "Bloques finos",
         glyphs: " ▁▂▃▄▅▆▇█",
-        note: "Barras verticales de 8 niveles",
     },
     Charset {
-        id: "puntos",
         name: "Puntos",
         glyphs: " .·•●",
-        note: "Minimalista y limpio",
     },
     Charset {
-        id: "lineas",
         name: "Líneas",
         glyphs: " -_=≡",
-        note: "Trazos horizontales",
     },
     Charset {
-        id: "simbolos",
         name: "Símbolos",
         glyphs: " ·+×*#@",
-        note: "Mezcla expresiva",
     },
     Charset {
-        id: "retro",
         name: "Retro",
         glyphs: " .oO0@",
-        note: "Sabor de terminal antigua",
     },
     Charset {
-        id: "matrix",
         name: "Matrix",
         glyphs: " 01",
-        note: "Dos estados, binario puro",
     },
     Charset {
-        id: "braille",
         name: "Braille",
         glyphs: " ⠁⠉⠋⠛⠟⠿⣿",
-        note: "Puntos en 2x4, máxima resolución",
     },
     Charset {
-        id: "compacto",
         name: "Compacto",
         glyphs: " .*#",
-        note: "Cuatro niveles, ideal para texto",
     },
 ];
 
@@ -192,10 +168,6 @@ impl GlyphSet {
             masks,
             ordered,
         }
-    }
-
-    pub fn ink_of(&self, index: usize) -> f32 {
-        self.ink.get(index).copied().unwrap_or(0.0)
     }
 
     /// Elige el glifo cuya máscara se parece más a la celda (shape matching).

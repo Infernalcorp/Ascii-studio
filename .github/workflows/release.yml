@@ -14,7 +14,7 @@ on:
       version:
         description: "Versión X.Y.Z"
         required: true
-        default: "4.2.2"
+        default: "4.2.3"
 
 permissions:
   contents: write
@@ -112,6 +112,12 @@ jobs:
             calibrado, capas, selección por objeto, animación por objetos con
             glifos que rotan y se mezclan, assets integrados y exportación a PNG,
             TXT, SVG, HTML, ANSI, GIF y WebM.
+
+            ### Novedades de la 4.2.3 «Limpieza, pruebas y módulos»
+
+            - **21 tests unitarios** de la lógica pura en la CI.
+            - Código muerto eliminado y `editor.rs`/`panels.rs` divididos en
+              módulos más pequeños.
 
             ### Novedades de la 4.2.2 «Vídeo WebM directo y controles en vivo»
 

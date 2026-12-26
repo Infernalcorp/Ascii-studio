@@ -160,3 +160,95 @@ pub fn transform_cells(src: &[Cell], cols: usize, rows: usize, t: &Transform) ->
     }
     out
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::Cell;
+
+    fn glyph(ch: char) -> Cell {
+        Cell {
+            ch,
+            fg: [255, 255, 255],
+            bg: [0, 0, 0],
+            a: 255,
+            ba: 0,
+        }
+    }
+
+    #[test]
+    fn default_transform_is_identity() {
+        assert!(Transform::default().is_identity());
+    }
+
+    #[test]
+    fn sample_transform_interpolates_linearly() {
+        let keys = vec![
+            TransformKey {
+                frame: 0,
+                transform: Transform {
+                    scale_x: 0.2,
+                    ..Default::default()
+                },
+            },
+            TransformKey {
+                frame: 4,
+                transform: Transform {
+                    scale_x: 1.0,
+                    ..Default::default()
+                },
+            },
+        ];
+        assert!((sample_transform(&keys, 0).scale_x - 0.2).abs() < 1e-4);
+        assert!((sample_transform(&keys, 2).scale_x - 0.6).abs() < 1e-4);
+        assert!((sample_transform(&keys, 4).scale_x - 1.0).abs() < 1e-4);
+        assert!((sample_transform(&keys, 9).scale_x - 1.0).abs() < 1e-4);
+    }
+
+    #[test]
+    fn sample_transform_without_keys_is_identity() {
+        assert!(sample_transform(&[], 3).is_identity());
+    }
+
+    #[test]
+    fn transform_identity_copies_cells() {
+        let src = vec![glyph('A'), Cell::default(), glyph('B'), glyph('C')];
+        let out = transform_cells(&src, 2, 2, &Transform::default());
+        assert_eq!(out, src);
+    }
+
+    #[test]
+    fn transform_alpha_scales_cell_opacity() {
+        let src = vec![glyph('A')];
+        let t = Transform {
+            alpha: 0.5,
+            ..Default::default()
+        };
+        let out = transform_cells(&src, 1, 1, &t);
+        assert_eq!(out[0].ch, 'A');
+        assert!((out[0].a as i32 - 128).abs() <= 2);
+    }
+
+    #[test]
+    fn insert_and_remove_key_sorted() {
+        let mut keys = Vec::new();
+        insert_key(
+            &mut keys,
+            TransformKey {
+                frame: 5,
+                transform: Transform::default(),
+            },
+        );
+        insert_key(
+            &mut keys,
+            TransformKey {
+                frame: 1,
+                transform: Transform::default(),
+            },
+        );
+        assert_eq!(keys.iter().map(|k| k.frame).collect::<Vec<_>>(), vec![1, 5]);
+        assert!(remove_key(&mut keys, 1));
+        assert!(!remove_key(&mut keys, 1));
+        assert_eq!(keys.len(), 1);
+    }
+}

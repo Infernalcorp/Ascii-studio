@@ -169,10 +169,6 @@ impl Doc {
         doc
     }
 
-    pub fn is_empty(&self) -> bool {
-        self.layers.is_empty()
-    }
-
     pub fn add_layer(&mut self, name: &str) -> usize {
         let id = self.next_id;
         self.next_id += 1;
@@ -281,10 +277,6 @@ impl Doc {
         }
         self.width = width;
         self.height = height;
-    }
-
-    pub fn selected_count(&self, mask: &[u8]) -> usize {
-        mask.iter().filter(|v| **v > 0).count()
     }
 }
 
@@ -474,14 +466,6 @@ impl History {
         self.redo.clear();
     }
 
-    pub fn can_undo(&self) -> bool {
-        !self.undo.is_empty()
-    }
-
-    pub fn can_redo(&self) -> bool {
-        !self.redo.is_empty()
-    }
-
     pub fn undo_labels(&self) -> Vec<String> {
         self.undo.iter().rev().map(|s| s.label.clone()).collect()
     }
@@ -512,18 +496,5 @@ impl History {
         *doc = snap.doc;
         *selection = snap.selection;
         Some(snap.label)
-    }
-
-    pub fn step_to(
-        &mut self,
-        doc: &mut Doc,
-        selection: &mut Selection,
-        steps: usize,
-    ) -> Option<String> {
-        let mut label = None;
-        for _ in 0..steps {
-            label = self.undo(doc, selection);
-        }
-        label
     }
 }

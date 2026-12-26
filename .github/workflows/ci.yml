@@ -32,6 +32,9 @@ jobs:
       - name: Clippy UI
         working-directory: ui
         run: cargo clippy --target wasm32-unknown-unknown -- -D warnings
+      - name: Tests UI (lógica pura)
+        working-directory: ui
+        run: cargo test
       - name: Build UI
         working-directory: ui
         run: trunk build --release

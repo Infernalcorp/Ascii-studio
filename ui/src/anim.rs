@@ -260,13 +260,6 @@ impl AnimObject {
         }
     }
 
-    pub fn key_at(&self, frame: usize) -> Option<Key> {
-        self.keys
-            .binary_search_by_key(&frame, |k| k.frame)
-            .ok()
-            .map(|i| self.keys[i])
-    }
-
     pub fn has_key_at(&self, frame: usize) -> bool {
         self.keys.binary_search_by_key(&frame, |k| k.frame).is_ok()
     }
@@ -337,19 +330,11 @@ impl AnimDoc {
         self.frames.max(1)
     }
 
-    pub fn is_empty(&self) -> bool {
-        self.objects.is_empty()
-    }
-
     pub fn add_object(&mut self, mut object: AnimObject) -> usize {
         object.id = self.next_id;
         self.next_id += 1;
         self.objects.push(object);
         self.objects.len() - 1
-    }
-
-    pub fn object_index(&self, id: u64) -> Option<usize> {
-        self.objects.iter().position(|o| o.id == id)
     }
 
     /// Compone el fotograma completo (de abajo arriba) en una rejilla de celdas.

@@ -1,4 +1,4 @@
-//! Paneles laterales: capas, ajustes, historial y exportación.
+//! Paneles laterales: capas, ajustes, historial y exportaci├│n.
 
 use leptos::*;
 use wasm_bindgen::JsCast;
@@ -38,7 +38,7 @@ pub fn SidePanels() -> impl IntoView {
     let ctx = use_context::<Ctx>().expect("ctx");
     let ver = ctx.ver;
     let ctx_body = ctx.clone();
-    // Solo reacciona al cambio de pestaña: los repintados por fotograma no
+    // Solo reacciona al cambio de pesta├▒a: los repintados por fotograma no
     // reconstruyen el panel ni cierran sus desplegables.
     let panel = create_memo(move |_| {
         let _ = ver.get();
@@ -51,7 +51,7 @@ pub fn SidePanels() -> impl IntoView {
                 {tab_button(&ctx, PanelTab::Layers, "Capas", "layers")}
                 {tab_button(&ctx, PanelTab::Adjust, "Ajustes", "sliders")}
                 {tab_button(&ctx, PanelTab::History, "Historial", "history")}
-                {tab_button(&ctx, PanelTab::Anim, "Animación", "timeline")}
+                {tab_button(&ctx, PanelTab::Anim, "Animaci├│n", "timeline")}
             </div>
             <div class="panel-scroll">
                 <Show when=move || panel.get() == PanelTab::Layers><LayersPanel/></Show>
@@ -184,7 +184,7 @@ fn LayersPanel() -> impl IntoView {
                                     }
                                 }
                             >{name}</span>
-                            <span class="layer-sub">{format!("{} · {:.0}%", blend.label(), opacity * 100.0)}</span>
+                            <span class="layer-sub">{format!("{} ┬À {:.0}%", blend.label(), opacity * 100.0)}</span>
                         </div>
                         <button
                             class="layer-icon-btn"
@@ -286,8 +286,8 @@ fn AdjustPanel() -> impl IntoView {
     let source_info = move || {
         let _ = ver.get();
         ctx_info.read(|ed| match &ed.source {
-            Some(s) => format!("{} · {}×{} px", s.name, s.data.width(), s.data.height()),
-            None => "Sin imagen fuente. La reconversión no está disponible.".into(),
+            Some(s) => format!("{} ┬À {}├ù{} px", s.name, s.data.width(), s.data.height()),
+            None => "Sin imagen fuente. La reconversi├│n no est├í disponible.".into(),
         })
     };
 
@@ -307,7 +307,7 @@ fn AdjustPanel() -> impl IntoView {
             })
             .collect();
         options.push(
-            view! { <option value="custom" selected=current == usize::MAX>"Personalizado…"</option> }
+            view! { <option value="custom" selected=current == usize::MAX>"PersonalizadoÔÇª"</option> }
                 .into_view(),
         );
         options
@@ -345,7 +345,7 @@ fn AdjustPanel() -> impl IntoView {
         let _ = ver.get();
         ctx_doc.read(|ed| {
             format!(
-                "{} × {} celdas · {} capas",
+                "{} ├ù {} celdas ┬À {} capas",
                 ed.doc.width,
                 ed.doc.height,
                 ed.doc.layers.len()
@@ -366,7 +366,7 @@ fn AdjustPanel() -> impl IntoView {
                     <button class="btn small" on:click={
                         let ctx = ctx.clone();
                         move |_| actions::exec(&ctx, Command::ImportSettings)
-                    }>"Ajustes…"</button>
+                    }>"AjustesÔÇª"</button>
                     <button class="btn small" on:click={
                         let ctx = ctx.clone();
                         move |_| actions::exec(&ctx, Command::Reconvert)
@@ -375,7 +375,7 @@ fn AdjustPanel() -> impl IntoView {
             </div>
 
             <div class="panel-section">
-                <div class="section-head"><span>"Motor de conversión"</span></div>
+                <div class="section-head"><span>"Motor de conversi├│n"</span></div>
                 <label class="ctl ctl-select">
                     <span class="ctl-label">Juego de glifos</span>
                     <select on:change=change_charset>{charset_options}</select>
@@ -412,7 +412,7 @@ fn AdjustPanel() -> impl IntoView {
                 {slider(&ctx, "Columnas", ctx.read(|ed| ed.import.columns as i32), 40, 320, |ed, v| ed.import.columns = v as u32)}
                 {slider(&ctx, "Brillo", ctx.read(|ed| ed.import.brightness), -100, 100, |ed, v| ed.import.brightness = v)}
                 {slider(&ctx, "Contraste", ctx.read(|ed| ed.import.contrast), -100, 100, |ed, v| ed.import.contrast = v)}
-                {slider(&ctx, "Saturación", ctx.read(|ed| ed.import.saturation), -100, 100, |ed, v| ed.import.saturation = v)}
+                {slider(&ctx, "Saturaci├│n", ctx.read(|ed| ed.import.saturation), -100, 100, |ed, v| ed.import.saturation = v)}
                 {slider(&ctx, "Gamma", ctx.read(|ed| ed.import.gamma), 20, 300, |ed, v| ed.import.gamma = v)}
                 {check_box(&ctx, "Invertir tonos", ctx.read(|ed| ed.import.invert), |ed, v| ed.import.invert = v)}
                 {check_box(&ctx, "Quitar fondo", ctx.read(|ed| ed.import.remove_bg), |ed, v| ed.import.remove_bg = v)}
@@ -445,9 +445,9 @@ fn AdjustPanel() -> impl IntoView {
                 <button class="btn small full" on:click={
                     let ctx = ctx.clone();
                     move |_| actions::exec(&ctx, Command::ResizeCanvas)
-                }>"Tamaño del lienzo…"</button>
+                }>"Tama├▒o del lienzoÔÇª"</button>
                 <div class="section-head" style="margin-top:14px"><span>"Exportar PNG"</span></div>
-                <label class="ctl ctl-select" title="Multiplicador de resolución del PNG">
+                <label class="ctl ctl-select" title="Multiplicador de resoluci├│n del PNG">
                     <span class="ctl-label">"Escala"</span>
                     <select on:change=move |ev| {
                         if let Ok(v) = event_target_value(&ev).parse::<u32>() {
@@ -501,7 +501,7 @@ fn HistoryPanel() -> impl IntoView {
                     <div class="section-head"><span>"Deshacer"</span><span class="section-meta">{undo.len()}</span></div>
                     <div class="history-list">
                         {if undo.is_empty() {
-                            view! { <div class="empty-note">"Aún no hay pasos."</div> }.into_view()
+                            view! { <div class="empty-note">"A├║n no hay pasos."</div> }.into_view()
                         } else {
                             undo.into_iter().enumerate().map(|(i, label)| {
                                 let ctx = ctx_u.clone();
@@ -551,700 +551,6 @@ fn HistoryPanel() -> impl IntoView {
     view! { {list} }
 }
 
-#[component]
-fn VideoPanel() -> impl IntoView {
-    let ctx = use_context::<Ctx>().expect("ctx");
-    let ver = ctx.ver;
-
-    let ctx_info = ctx.clone();
-    let info = move || {
-        let _ = ver.get();
-        ctx_info.read(|ed| match &ed.video {
-            Some(v) => {
-                let name: String = if v.name.chars().count() > 30 {
-                    format!("{}…", v.name.chars().take(29).collect::<String>())
-                } else {
-                    v.name.clone()
-                };
-                format!(
-                    "{} · {}×{} celdas · {} fotogramas · {:.0} fps",
-                    name,
-                    v.cols,
-                    v.rows,
-                    v.frames.len(),
-                    v.fps
-                )
-            }
-            None => {
-                "Sin vídeo. Abre un MP4 o WebM local: se decodifica dentro de la app, sin ffmpeg."
-                    .to_string()
-            }
-        })
-    };
-
-    let ctx_frame = ctx.clone();
-    let frame_value = move || {
-        let _ = ver.get();
-        ctx_frame.read(|ed| ed.video_frame as i32)
-    };
-    let ctx_max = ctx.clone();
-    let frame_max = move || {
-        let _ = ver.get();
-        ctx_max
-            .read(|ed| ed.video_len().saturating_sub(1) as i32)
-            .max(0)
-    };
-    let ctx_counter = ctx.clone();
-    let counter = move || {
-        let _ = ver.get();
-        ctx_counter.read(|ed| format!("{} / {}", ed.video_frame + 1, ed.video_len().max(1)))
-    };
-
-    let loop_now = ctx.read(|ed| ed.video_loop);
-    let fast_now = ctx.read(|ed| ed.video_fast);
-    let speed_now = ctx.read(|ed| ed.video_speed);
-
-    let ctx_open = ctx.clone();
-    let ctx_gif = ctx.clone();
-    let ctx_seek = ctx.clone();
-    let ctx_seek_end = ctx_seek.clone();
-    let frame_last = Rc::new(Cell::new(0.0f64));
-
-    let ctx_mask = ctx.clone();
-    let mask_panel = move || {
-        let _ = ver.get();
-        let Some(index) = ctx_mask.read(|ed| ed.timeline_sel) else {
-            return ().into_view();
-        };
-        let Some((mask, bg)) =
-            ctx_mask.read(|ed| ed.clip_mask(index).map(|mask| (mask, ed.clip_bg(index))))
-        else {
-            return ().into_view();
-        };
-        let bg_index = match bg {
-            None => 0,
-            Some([0, 0, 0]) => 1,
-            Some([255, 255, 255]) => 2,
-            Some([200, 40, 40]) => 3,
-            Some([40, 80, 200]) => 4,
-            Some([40, 160, 90]) => 5,
-            Some([110, 110, 110]) => 6,
-            _ => 0,
-        };
-        let cx = (mask.cx * 100.0).round() as i32;
-        let cy = (mask.cy * 100.0).round() as i32;
-        let rx = (mask.rx * 100.0).round() as i32;
-        let ry = (mask.ry * 100.0).round() as i32;
-        let feather = (mask.feather * 100.0).round() as i32;
-        let set_cx = move |ed: &mut crate::editor::Editor, v: i32| {
-            ed.clip_set_mask(index, |m| m.cx = v as f32 / 100.0);
-        };
-        let set_cy = move |ed: &mut crate::editor::Editor, v: i32| {
-            ed.clip_set_mask(index, |m| m.cy = v as f32 / 100.0);
-        };
-        let set_rx = move |ed: &mut crate::editor::Editor, v: i32| {
-            ed.clip_set_mask(index, |m| m.rx = (v as f32 / 100.0).max(0.01));
-        };
-        let set_ry = move |ed: &mut crate::editor::Editor, v: i32| {
-            ed.clip_set_mask(index, |m| m.ry = (v as f32 / 100.0).max(0.01));
-        };
-        let set_feather = move |ed: &mut crate::editor::Editor, v: i32| {
-            ed.clip_set_mask(index, |m| m.feather = v as f32 / 100.0);
-        };
-        let ctx_enabled = ctx_mask.clone();
-        let ctx_shape = ctx_mask.clone();
-        let ctx_bg = ctx_mask.clone();
-        let ctx_full = ctx_mask.clone();
-
-        view! {
-            <div class="panel-section">
-                <div class="section-head">
-                    <span>"Máscara y fondo"</span>
-                    <span class="section-badge">
-                        {if mask.enabled { "MÁSCARA" } else { "LIBRE" }}
-                    </span>
-                </div>
-                <label class="ctl-check">
-                    <input
-                        type="checkbox"
-                        prop:checked=mask.enabled
-                        on:change=move |ev| {
-                            let value = event_target_checked(&ev);
-                            ctx_enabled.with(|ed| ed.clip_set_mask(index, |m| m.enabled = value));
-                        }
-                    />
-                    <span>"Máscara activa"</span>
-                </label>
-                <label class="ctl ctl-select" title="Forma de la máscara">
-                    <span class="ctl-label">"Forma"</span>
-                    <select on:change=move |ev| {
-                        if let Ok(v) = event_target_value(&ev).parse::<i32>() {
-                            ctx_shape.with(|ed| {
-                                ed.clip_set_mask(index, |m| {
-                                    m.shape = crate::video_edit::MaskShape::from_index(v)
-                                })
-                            });
-                        }
-                    }>
-                        <option value="0" selected=mask.shape.index() == 0>"Elipse"</option>
-                        <option value="1" selected=mask.shape.index() == 1>"Rectángulo"</option>
-                    </select>
-                </label>
-                <div class="ctl-grid">
-                    {anim_number(&ctx_mask, "Centro X %", cx, 0, 100, set_cx)}
-                    {anim_number(&ctx_mask, "Centro Y %", cy, 0, 100, set_cy)}
-                    {anim_number(&ctx_mask, "Tamaño X %", rx, 5, 100, set_rx)}
-                    {anim_number(&ctx_mask, "Tamaño Y %", ry, 5, 100, set_ry)}
-                    {anim_number(&ctx_mask, "Suavizado %", feather, 0, 90, set_feather)}
-                </div>
-                <label class="ctl ctl-select" title="Fondo sólido detrás del clip">
-                    <span class="ctl-label">"Fondo"</span>
-                    <select on:change=move |ev| {
-                        if let Ok(v) = event_target_value(&ev).parse::<i32>() {
-                            let color = match v {
-                                1 => Some([0, 0, 0]),
-                                2 => Some([255, 255, 255]),
-                                3 => Some([200, 40, 40]),
-                                4 => Some([40, 80, 200]),
-                                5 => Some([40, 160, 90]),
-                                6 => Some([110, 110, 110]),
-                                _ => None,
-                            };
-                            ctx_bg.with(|ed| ed.clip_set_bg(index, color));
-                        }
-                    }>
-                        <option value="0" selected=bg_index == 0>"Sin fondo"</option>
-                        <option value="1" selected=bg_index == 1>"Negro"</option>
-                        <option value="2" selected=bg_index == 2>"Blanco"</option>
-                        <option value="3" selected=bg_index == 3>"Rojo"</option>
-                        <option value="4" selected=bg_index == 4>"Azul"</option>
-                        <option value="5" selected=bg_index == 5>"Verde"</option>
-                        <option value="6" selected=bg_index == 6>"Gris"</option>
-                    </select>
-                </label>
-                <button class="btn small full" on:click=move |_| {
-                    ctx_full.with(|ed| {
-                        ed.clip_set_mask(index, |m| {
-                            *m = crate::video_edit::ClipMask {
-                                enabled: true,
-                                shape: crate::video_edit::MaskShape::Ellipse,
-                                cx: 0.5,
-                                cy: 0.5,
-                                rx: 0.35,
-                                ry: 0.35,
-                                feather: 0.15,
-                            };
-                        });
-                    });
-                }>"Restablecer máscara"</button>
-                <div class="section-note">
-                    "La máscara recorta el clip (elipse o rectángulo). Con fondo sólido, el ASCII queda solo dentro de la máscara sobre ese color."
-                </div>
-            </div>
-        }
-        .into_view()
-    };
-    let ctx_fx = ctx.clone();
-    let effects_panel = move || {
-        let _ = ver.get();
-        let Some(index) = ctx_fx.read(|ed| ed.timeline_sel) else {
-            return ().into_view();
-        };
-        let Some(effect) = ctx_fx.read(|ed| ed.clip_effect(index)) else {
-            return ().into_view();
-        };
-        let duration = effect.duration.min(120) as i32;
-        let strength = (effect.strength * 100.0).round() as i32;
-        let seed = (effect.seed % 100) as i32;
-        let set_duration = move |ed: &mut crate::editor::Editor, v: i32| {
-            ed.clip_set_effect(index, |fx| fx.duration = v.max(1) as usize);
-        };
-        let set_strength = move |ed: &mut crate::editor::Editor, v: i32| {
-            ed.clip_set_effect(index, |fx| fx.strength = v as f32 / 100.0);
-        };
-        let set_seed = move |ed: &mut crate::editor::Editor, v: i32| {
-            ed.clip_set_effect(index, |fx| fx.seed = v.max(0) as u32);
-        };
-        let ctx_kind = ctx_fx.clone();
-        let ctx_reset = ctx_fx.clone();
-
-        view! {
-            <div class="panel-section">
-                <div class="section-head">
-                    <span>"Efectos dinámicos"</span>
-                    <span class="section-badge">
-                        {if effect.is_active() { effect.kind.short() } else { "OFF" }}
-                    </span>
-                </div>
-                <label class="ctl ctl-select" title="Efecto del clip">
-                    <span class="ctl-label">"Efecto"</span>
-                    <select on:change=move |ev| {
-                        if let Ok(v) = event_target_value(&ev).parse::<i32>() {
-                            ctx_kind.with(|ed| {
-                                ed.clip_set_effect(index, |fx| {
-                                    fx.kind = crate::video_edit::ClipEffectKind::from_index(v)
-                                })
-                            });
-                        }
-                    }>
-                        <option value="0" selected=effect.kind.index() == 0>"Sin efecto"</option>
-                        <option value="1" selected=effect.kind.index() == 1>"GrowIn (entrada)"</option>
-                        <option value="2" selected=effect.kind.index() == 2>"Pulse (latido)"</option>
-                        <option value="3" selected=effect.kind.index() == 3>"Dissolve (partículas)"</option>
-                    </select>
-                </label>
-                <div class="ctl-grid">
-                    {anim_number(&ctx_fx, "Duración (frames)", duration, 1, 120, set_duration)}
-                    {anim_number(&ctx_fx, "Intensidad %", strength, 0, 100, set_strength)}
-                    {anim_number(&ctx_fx, "Semilla", seed, 0, 99, set_seed)}
-                </div>
-                <button class="btn small full" on:click=move |_| {
-                    ctx_reset.with(|ed| {
-                        ed.clip_set_effect(index, |fx| {
-                            *fx = crate::video_edit::ClipEffect::default();
-                        });
-                    });
-                }>"Quitar efecto"</button>
-                <div class="section-note">
-                    "GrowIn escala desde 0 al empezar; Pulse late durante todo el clip; Dissolve materializa el ASCII con partículas al inicio. Se aplican al render, la reproducción y el GIF."
-                </div>
-            </div>
-        }
-        .into_view()
-    };
-    let ctx_src = ctx.clone();
-    let source_panel = move || {
-        let _ = ver.get();
-        let Some(index) = ctx_src.read(|ed| ed.timeline_sel) else {
-            return ().into_view();
-        };
-        let Some(source) = ctx_src.read(|ed| ed.clip_source(index)) else {
-            return ().into_view();
-        };
-        match source {
-            crate::video_edit::ClipSource::Text(text) => {
-                let scale = text.scale.clamp(1, 8) as i32;
-                let fg_index = color_index(Some(text.fg));
-                let bg_index = color_index(text.bg);
-                let ctx_text = ctx_src.clone();
-                let ctx_fg = ctx_src.clone();
-                let ctx_bg = ctx_src.clone();
-                let ctx_scale = ctx_src.clone();
-                let ctx_reset = ctx_src.clone();
-                let set_scale = move |ed: &mut crate::editor::Editor, v: i32| {
-                    ed.clip_set_text(index, |t| t.scale = v.clamp(1, 8) as usize);
-                };
-                view! {
-                    <div class="panel-section">
-                        <div class="section-head">
-                            <span>"Capa de texto"</span>
-                            <span class="section-badge">"TXT"</span>
-                        </div>
-                        <textarea
-                            class="text-layer-input"
-                            rows="3"
-                            prop:value=text.text.clone()
-                            on:input=move |ev| {
-                                let value = event_target_value(&ev);
-                                ctx_text.with(|ed| ed.clip_set_text(index, |t| t.text = value));
-                            }
-                        ></textarea>
-                        <label class="ctl ctl-select" title="Color del texto">
-                            <span class="ctl-label">"Color"</span>
-                            <select on:change=move |ev| {
-                                if let Ok(v) = event_target_value(&ev).parse::<i32>() {
-                                    let color = preset_color(v).unwrap_or([255, 255, 255]);
-                                    ctx_fg.with(|ed| ed.clip_set_text(index, |t| t.fg = color));
-                                }
-                            }>
-                                <option value="1" selected=fg_index == 1>"Negro"</option>
-                                <option value="2" selected=fg_index == 2>"Blanco"</option>
-                                <option value="3" selected=fg_index == 3>"Rojo"</option>
-                                <option value="4" selected=fg_index == 4>"Azul"</option>
-                                <option value="5" selected=fg_index == 5>"Verde"</option>
-                                <option value="6" selected=fg_index == 6>"Gris"</option>
-                            </select>
-                        </label>
-                        <label class="ctl ctl-select" title="Fondo del texto">
-                            <span class="ctl-label">"Fondo"</span>
-                            <select on:change=move |ev| {
-                                if let Ok(v) = event_target_value(&ev).parse::<i32>() {
-                                    let color = preset_color(v);
-                                    ctx_bg.with(|ed| ed.clip_set_text(index, |t| t.bg = color));
-                                }
-                            }>
-                                <option value="0" selected=bg_index == 0>"Transparente"</option>
-                                <option value="1" selected=bg_index == 1>"Negro"</option>
-                                <option value="2" selected=bg_index == 2>"Blanco"</option>
-                                <option value="3" selected=bg_index == 3>"Rojo"</option>
-                                <option value="4" selected=bg_index == 4>"Azul"</option>
-                                <option value="5" selected=bg_index == 5>"Verde"</option>
-                                <option value="6" selected=bg_index == 6>"Gris"</option>
-                            </select>
-                        </label>
-                        <div class="ctl-grid">
-                            {anim_number(&ctx_scale, "Escala", scale, 1, 8, set_scale)}
-                        </div>
-                        <button class="btn small full" on:click=move |_| {
-                            ctx_reset.with(|ed| {
-                                ed.clip_set_text(index, |t| {
-                                    *t = crate::video_edit::TextLayer::default();
-                                });
-                            });
-                        }>"Restablecer texto"</button>
-                        <div class="section-note">
-                            "El texto se centra y se rasteriza sobre la rejilla; la escala agranda los caracteres. Arrástralo en el timeline para moverlo de pista."
-                        </div>
-                    </div>
-                }
-                .into_view()
-            }
-            crate::video_edit::ClipSource::Solid(color) => {
-                let color_index = color_index(Some(color));
-                let ctx_color = ctx_src.clone();
-                view! {
-                    <div class="panel-section">
-                        <div class="section-head">
-                            <span>"Capa sólida"</span>
-                            <span class="section-badge">"SOLID"</span>
-                        </div>
-                        <label class="ctl ctl-select" title="Color de la capa">
-                            <span class="ctl-label">"Color"</span>
-                            <select on:change=move |ev| {
-                                if let Ok(v) = event_target_value(&ev).parse::<i32>() {
-                                    let color = preset_color(v).unwrap_or([0, 0, 0]);
-                                    ctx_color.with(|ed| ed.clip_set_solid(index, color));
-                                }
-                            }>
-                                <option value="1" selected=color_index == 1>"Negro"</option>
-                                <option value="2" selected=color_index == 2>"Blanco"</option>
-                                <option value="3" selected=color_index == 3>"Rojo"</option>
-                                <option value="4" selected=color_index == 4>"Azul"</option>
-                                <option value="5" selected=color_index == 5>"Verde"</option>
-                                <option value="6" selected=color_index == 6>"Gris"</option>
-                            </select>
-                        </label>
-                        <div class="section-note">
-                            "Rellena el fotograma con un color plano. Combínalo con máscara, transformación y efectos como cualquier clip."
-                        </div>
-                    </div>
-                }
-                .into_view()
-            }
-            crate::video_edit::ClipSource::Video => ().into_view(),
-        }
-    };
-    let ctx_tf = ctx.clone();
-    let transform_panel = move || {
-        let _ = ver.get();
-        let Some(index) = ctx_tf.read(|ed| ed.timeline_sel) else {
-            return view! {
-                <div class="panel-section">
-                    <div class="section-head"><span>"Transformación"</span></div>
-                    <div class="section-note">
-                        "Selecciona un clip en la línea de tiempo para animar su escala, rotación y shear."
-                    </div>
-                </div>
-            }
-            .into_view();
-        };
-        let Some((name, transform, has_key, key_count, track, tracks)) = ctx_tf.read(|ed| {
-            ed.clip_transform(index).map(|transform| {
-                let name = ed
-                    .timeline
-                    .as_ref()
-                    .and_then(|timeline| timeline.clips.get(index))
-                    .map(|clip| clip.name.clone())
-                    .unwrap_or_default();
-                let tracks = ed
-                    .timeline
-                    .as_ref()
-                    .map(|timeline| timeline.tracks.max(1))
-                    .unwrap_or(1);
-                (
-                    name,
-                    transform,
-                    ed.clip_has_transform_key(index),
-                    ed.clip_transform_key_count(index),
-                    ed.clip_track(index).unwrap_or(0),
-                    tracks,
-                )
-            })
-        }) else {
-            return ().into_view();
-        };
-
-        let x = transform.x.round() as i32;
-        let y = transform.y.round() as i32;
-        let sx = (transform.scale_x * 100.0).round() as i32;
-        let sy = (transform.scale_y * 100.0).round() as i32;
-        let rot = transform.rot.round() as i32;
-        let shear = (transform.shear * 100.0).round() as i32;
-        let alpha = (transform.alpha * 255.0).round() as i32;
-
-        let set_x = move |ed: &mut crate::editor::Editor, v: i32| {
-            ed.clip_set_transform(index, |t| t.x = v as f32);
-        };
-        let set_y = move |ed: &mut crate::editor::Editor, v: i32| {
-            ed.clip_set_transform(index, |t| t.y = v as f32);
-        };
-        let set_sx = move |ed: &mut crate::editor::Editor, v: i32| {
-            ed.clip_set_transform(index, |t| t.scale_x = (v as f32 / 100.0).max(0.01));
-        };
-        let set_sy = move |ed: &mut crate::editor::Editor, v: i32| {
-            ed.clip_set_transform(index, |t| t.scale_y = (v as f32 / 100.0).max(0.01));
-        };
-        let set_rot = move |ed: &mut crate::editor::Editor, v: i32| {
-            ed.clip_set_transform(index, |t| t.rot = v as f32);
-        };
-        let set_shear = move |ed: &mut crate::editor::Editor, v: i32| {
-            ed.clip_set_transform(index, |t| t.shear = v as f32 / 100.0);
-        };
-        let set_alpha = move |ed: &mut crate::editor::Editor, v: i32| {
-            ed.clip_set_transform(index, |t| t.alpha = v as f32 / 255.0);
-        };
-        let ctx_key = ctx_tf.clone();
-        let ctx_remove = ctx_tf.clone();
-        let ctx_reset = ctx_tf.clone();
-        let ctx_track = ctx_tf.clone();
-
-        view! {
-            <div class="panel-section">
-                <div class="section-head">
-                    <span>"Transformación"</span>
-                    <span class="section-badge">
-                        {if has_key { format!("KEY · {key_count}") } else { format!("{key_count} keys") }}
-                    </span>
-                </div>
-                <div class="section-note">{name}</div>
-                <label class="ctl ctl-select" title="Pista del clip (las pistas superiores se dibujan encima)">
-                    <span class="ctl-label">"Pista"</span>
-                    <select on:change=move |ev| {
-                        if let Ok(v) = event_target_value(&ev).parse::<usize>() {
-                            ctx_track.with(|ed| ed.clip_set_track(index, v));
-                        }
-                    }>
-                        {(0..tracks)
-                            .map(|t| {
-                                view! {
-                                    <option value=t.to_string() selected=t == track>
-                                        {format!("Pista {}", t + 1)}
-                                    </option>
-                                }
-                            })
-                            .collect_view()}
-                    </select>
-                </label>
-                <div class="ctl-grid tf-grid">
-                    {anim_number(&ctx_tf, "X", x, -200, 200, set_x)}
-                    {anim_number(&ctx_tf, "Y", y, -200, 200, set_y)}
-                    {anim_number(&ctx_tf, "Escala X %", sx, 5, 300, set_sx)}
-                    {anim_number(&ctx_tf, "Escala Y %", sy, 5, 300, set_sy)}
-                    {anim_number(&ctx_tf, "Rotación", rot, -180, 180, set_rot)}
-                    {anim_number(&ctx_tf, "Shear %", shear, -150, 150, set_shear)}
-                    {anim_number(&ctx_tf, "Alfa", alpha, 0, 255, set_alpha)}
-                </div>
-                <div class="export-grid">
-                    <button class="btn small" title="Fija un keyframe en el playhead" on:click=move |_| {
-                        ctx_key.with(|ed| ed.clip_add_transform_key(index));
-                    }>{icon("keyframe")}" Fijar key"</button>
-                    <button class="btn small" title="Elimina el keyframe del playhead" on:click=move |_| {
-                        ctx_remove.with(|ed| ed.clip_remove_transform_key(index));
-                    }>{icon("trash")}" Quitar key"</button>
-                </div>
-                <button class="btn small full" on:click=move |_| {
-                    ctx_reset.with(|ed| {
-                        ed.clip_set_transform(index, |t| *t = crate::scene::Transform::default());
-                    });
-                }>"Restablecer transformación"</button>
-                <div class="section-note">
-                    "Mueve el playhead y cambia los valores para animar. Escala X al 20% aplasta el clip; shear inclina."
-                </div>
-            </div>
-        }
-        .into_view()
-    };
-
-    view! {
-        <div class="panel-content">
-            <div class="panel-section">
-                <div class="section-head"><span>"Vídeo"</span></div>
-                <button class="btn primary full" on:click=move |_| actions::exec(&ctx_open, Command::OpenVideo)>
-                    {icon("film")}
-                    <span>"Abrir vídeo…"</span>
-                </button>
-                <div class="section-note">{info}</div>
-                <div class="section-note">
-                    "Hasta 300 fotogramas. Ajusta columnas, rampa y color antes de abrir el vídeo. La captura rápida usa modo tono; desactívala para shape-match detallado."
-                </div>
-                {check_box(&ctx, "Captura rápida (tono)", fast_now, |ed, v| ed.video_fast = v)}
-            </div>
-            <div class="panel-section">
-                <div class="section-head"><span>"Reproducción"</span></div>
-                <div class="section-note">
-                    "Usa Espacio o los botones de la barra del timeline para reproducir, pausar y detener."
-                </div>
-                <label class="ctl ctl-slider" title="Fotograma">
-                    <span class="ctl-label">"Fotograma"</span>
-                    <input
-                        type="range"
-                        min="0"
-                        max=move || frame_max().to_string()
-                        prop:value=move || frame_value().to_string()
-                        on:input=move |ev| {
-                            if let Ok(v) = event_target_value(&ev).parse::<usize>() {
-                                let now = js_sys::Date::now();
-                                if now - frame_last.get() >= 40.0 {
-                                    frame_last.set(now);
-                                    ctx_seek.with_silent(|ed| {
-                                        ed.pause_video();
-                                        ed.apply_video_frame(v);
-                                    });
-                                }
-                            }
-                        }
-                        on:change=move |ev| {
-                            if let Ok(v) = event_target_value(&ev).parse::<usize>() {
-                                ctx_seek_end.with(|ed| {
-                                    ed.pause_video();
-                                    ed.apply_video_frame(v);
-                                });
-                            }
-                        }
-                    />
-                    <span class="ctl-value">{counter}</span>
-                </label>
-                {check_box(&ctx, "Bucle", loop_now, |ed, v| ed.video_loop = v)}
-                {speed_control(&ctx, speed_now, |ed, v| ed.video_speed = v)}
-            </div>
-            {source_panel}
-            {transform_panel}
-            {mask_panel}
-            {effects_panel}
-            <div class="panel-section">
-                <div class="section-head"><span>"Exportar"</span></div>
-                <button class="btn primary full" on:click=move |_| actions::exec(&ctx_gif, Command::VideoExportGif)>
-                    {icon("download")}
-                    <span>"GIF animado"</span>
-                </button>
-                <div class="section-note">
-                    "El GIF usa todos los fotogramas capturados. PNG, TXT, HTML, SVG y ANSI exportan el fotograma actual."
-                </div>
-            </div>
-        </div>
-    }
-}
-
-#[component]
-fn ExportPanel() -> impl IntoView {
-    let ctx = use_context::<Ctx>().expect("ctx");
-    let ver = ctx.ver;
-    let ctx_scale = ctx.clone();
-    let current_scale = ctx_scale.read(|ed| ed.export_scale);
-    let ctx_info = ctx.clone();
-    let info = move || {
-        let _ = ver.get();
-        ctx_info.read(|ed| {
-            let w = ed.doc.width as u32 * crate::engine::GW as u32 * ed.export_scale;
-            let h = ed.doc.height as u32 * crate::engine::GH as u32 * ed.export_scale;
-            format!("{w} × {h} px · {:.1} MP", w as f32 * h as f32 / 1_000_000.0)
-        })
-    };
-
-    view! {
-        <div class="panel-content">
-            <div class="panel-section">
-                <div class="section-head"><span>"Imagen"</span></div>
-                <label class="ctl ctl-select">
-                    <span class="ctl-label">Escala</span>
-                    <select on:change={
-                        let ctx_scale = ctx_scale.clone();
-                        move |ev| {
-                            if let Ok(v) = event_target_value(&ev).parse::<u32>() {
-                                ctx_scale.with(|ed| ed.export_scale = v.clamp(1, 6));
-                            }
-                        }
-                    }>
-                        {[1u32, 2, 3, 4, 6].into_iter().map(|s| {
-                            let selected = current_scale == s;
-                            view! { <option value=s.to_string() selected=selected>{format!("{s}x")}</option> }
-                        }).collect_view()}
-                    </select>
-                </label>
-                {check_box(&ctx, "Fondo transparente", ctx.read(|ed| ed.export_transparent), |ed, v| ed.export_transparent = v)}
-                <div class="section-note">{info}</div>
-                <button class="btn primary full" on:click={
-                    let ctx = ctx.clone();
-                    move |_| actions::exec(&ctx, Command::ExportPng)
-                }>
-                    {icon("download")}
-                    <span>"Exportar PNG"</span>
-                </button>
-            </div>
-            <div class="panel-section">
-                <div class="section-head"><span>"Formatos"</span></div>
-                <div class="export-grid">
-                    <button class="btn small" on:click={
-                        let ctx = ctx.clone();
-                        move |_| actions::exec(&ctx, Command::ExportTxt)
-                    }>{icon("file")}<span>"TXT"</span></button>
-                    <button class="btn small" on:click={
-                        let ctx = ctx.clone();
-                        move |_| actions::exec(&ctx, Command::ExportHtml)
-                    }>{icon("globe")}<span>"HTML"</span></button>
-                    <button class="btn small" on:click={
-                        let ctx = ctx.clone();
-                        move |_| actions::exec(&ctx, Command::ExportSvg)
-                    }>{icon("vector")}<span>"SVG"</span></button>
-                    <button class="btn small" on:click={
-                        let ctx = ctx.clone();
-                        move |_| actions::exec(&ctx, Command::ExportAnsi)
-                    }>{icon("terminal")}<span>"ANSI"</span></button>
-                </div>
-                <button class="btn small full" on:click={
-                    let ctx = ctx.clone();
-                    move |_| actions::exec(&ctx, Command::CopyAscii)
-                }>{icon("copy")}<span>"Copiar ASCII"</span></button>
-                <button class="btn small full" on:click={
-                    let ctx = ctx.clone();
-                    move |_| actions::exec(&ctx, Command::SaveProject)
-                }>{icon("save")}<span>"Guardar proyecto .ascs.json"</span></button>
-            </div>
-            <div class="panel-section">
-                <div class="section-head"><span>"Consejos"</span></div>
-                <div class="section-note">
-                    "Para GitHub usa 80–120 columnas. Para terminal, desactiva el fondo y exporta ANSI. El PNG se genera a 8×12 px por celda."
-                </div>
-            </div>
-        </div>
-    }
-}
-
-fn preset_color(index: i32) -> Option<crate::model::Rgb> {
-    match index {
-        1 => Some([0, 0, 0]),
-        2 => Some([255, 255, 255]),
-        3 => Some([200, 40, 40]),
-        4 => Some([40, 80, 200]),
-        5 => Some([40, 160, 90]),
-        6 => Some([110, 110, 110]),
-        _ => None,
-    }
-}
-
-fn color_index(color: Option<crate::model::Rgb>) -> i32 {
-    match color {
-        None => 0,
-        Some([0, 0, 0]) => 1,
-        Some([255, 255, 255]) => 2,
-        Some([200, 40, 40]) => 3,
-        Some([40, 80, 200]) => 4,
-        Some([40, 160, 90]) => 5,
-        Some([110, 110, 110]) => 6,
-        Some(_) => 0,
-    }
-}
-
 fn anim_number(
     ctx: &Ctx,
     label: &'static str,
@@ -1272,7 +578,7 @@ fn AnimPanel() -> impl IntoView {
                 "Sin proyecto. Crea uno nuevo o convierte la imagen actual en objeto.".to_string()
             }
             Some(a) => format!(
-                "{} objetos · {} fotogramas · {:.0} fps",
+                "{} objetos ┬À {} fotogramas ┬À {:.0} fps",
                 a.objects.len(),
                 a.len(),
                 a.fps
@@ -1296,7 +602,7 @@ fn AnimPanel() -> impl IntoView {
     view! {
         <div class="panel-content">
             <div class="panel-section">
-                <div class="section-head"><span>"Proyecto de animación"</span></div>
+                <div class="section-head"><span>"Proyecto de animaci├│n"</span></div>
                 <div class="export-grid">
                     <button class="btn primary small" on:click=move |_| actions::exec(&ctx_new, Command::AnimStart)>
                         {icon("film")}
@@ -1493,7 +799,7 @@ fn AnimEditor() -> impl IntoView {
                 <div class="section-head">
                     <span>"Objeto"</span>
                     <span class="section-badge">
-                        {if has_key { format!("KEY · {key_count}") } else { format!("{key_count} keys") }}
+                        {if has_key { format!("KEY ┬À {key_count}") } else { format!("{key_count} keys") }}
                     </span>
                 </div>
                 <div class="ctl-grid">
@@ -1502,7 +808,7 @@ fn AnimEditor() -> impl IntoView {
                     {anim_number(&ctx_obj_ctrl, "Giro", rot, -4, 4, rot_set)}
                     {anim_number(&ctx_obj_ctrl, "Alfa", alpha as i32, 0, 255, alpha_set)}
                 </div>
-                <label class="ctl ctl-select" title="Animación de glifos">
+                <label class="ctl ctl-select" title="Animaci├│n de glifos">
                     <span class="ctl-label">"Glifos"</span>
                     <select on:change=move |ev| {
                         if let Ok(v) = event_target_value(&ev).parse::<i32>() {
@@ -1543,7 +849,7 @@ fn AnimEditor() -> impl IntoView {
                         }
                     />
                 </label>
-                {anim_number(&ctx_obj_ctrl, "Velocidad ×10", speed, 0, 60, {
+                {anim_number(&ctx_obj_ctrl, "Velocidad ├ù10", speed, 0, 60, {
                     move |ed: &mut crate::editor::Editor, v: i32| {
                         if let Some(o) = ed.anim.as_mut().and_then(|a| a.objects.get_mut(index)) {
                             o.glyph.speed = v as f32 / 10.0;
@@ -1569,7 +875,7 @@ fn AnimEditor() -> impl IntoView {
                 </div>
                 <button
                     class="btn small full"
-                    title="Genera una variación aleatoria de la animación de glifos"
+                    title="Genera una variaci├│n aleatoria de la animaci├│n de glifos"
                     on:click=move |_| {
                         ctx_vary.with(|ed| {
                             ed.anim_record("Variar glifos");
@@ -1583,10 +889,10 @@ fn AnimEditor() -> impl IntoView {
                     }
                 >
                     {icon("sparkles")}
-                    <span>"Variar esta animación"</span>
+                    <span>"Variar esta animaci├│n"</span>
                 </button>
                 <div class="section-note">
-                    "Cambia X/Y en distintos fotogramas para animar el movimiento. El giro rota los glifos 90° por paso."
+                    "Cambia X/Y en distintos fotogramas para animar el movimiento. El giro rota los glifos 90┬░ por paso."
                 </div>
             </div>
         }
@@ -1607,7 +913,7 @@ fn AnimEditor() -> impl IntoView {
             .map(|(index, name)| {
                 let ctx_add = ctx_assets.clone();
                 view! {
-                    <button class="btn small" title="Añadir a la animación" on:click=move |_| {
+                    <button class="btn small" title="A├▒adir a la animaci├│n" on:click=move |_| {
                         actions::exec(&ctx_add, Command::AnimAsset(index));
                     }>{name}</button>
                 }
@@ -1626,7 +932,7 @@ fn AnimEditor() -> impl IntoView {
 
     view! {
         <div class="panel-section">
-            <div class="section-head"><span>"Reproducción"</span></div>
+            <div class="section-head"><span>"Reproducci├│n"</span></div>
             <div class="section-note">
                 "Usa Espacio o los botones de la barra del timeline para reproducir, pausar y detener."
             </div>
@@ -1682,9 +988,9 @@ fn AnimEditor() -> impl IntoView {
         <div class="panel-section">
             <div class="section-head"><span>"Objetos"</span></div>
             <div class="export-grid">
-                <button class="btn small" title="Crea un objeto con la selección actual" on:click=move |_| {
+                <button class="btn small" title="Crea un objeto con la selecci├│n actual" on:click=move |_| {
                     actions::exec(&ctx_from_sel, Command::AnimFromSelection);
-                }>{icon("object")}" Desde selección"</button>
+                }>{icon("object")}" Desde selecci├│n"</button>
             </div>
             <div class="obj-list">{rows}</div>
             <div class="export-grid">
@@ -1701,7 +1007,7 @@ fn AnimEditor() -> impl IntoView {
             <div class="section-head"><span>"Assets integrados"</span></div>
             <div class="asset-grid">{assets}</div>
             <div class="section-note">
-                "Cada asset trae su animación de glifos. Insértalo y ajusta posición, giro y velocidad."
+                "Cada asset trae su animaci├│n de glifos. Ins├®rtalo y ajusta posici├│n, giro y velocidad."
             </div>
         </div>
 
@@ -1725,17 +1031,17 @@ fn AnimEditor() -> impl IntoView {
                     let _ = ver.get();
                     ctx_export_state2.read(|ed| ed.anim.as_ref().is_none_or(|a| a.objects.is_empty()))
                 }
-                title="Graba la animación en WebM (tiempo real, sin ffmpeg)"
+                title="Graba la animaci├│n en WebM (tiempo real, sin ffmpeg)"
                 on:click=move |_| actions::exec(&ctx_webm, Command::AnimExportWebm)
             >
                 {icon("film")}
-                <span>"Vídeo WebM"</span>
+                <span>"V├¡deo WebM"</span>
             </button>
             <div class="section-note">
-                "El WebM se graba en tiempo real desde el canvas; dura lo que tardes en reproducir la animación."
+                "El WebM se graba en tiempo real desde el canvas; dura lo que tardes en reproducir la animaci├│n."
             </div>
             <button class="btn full" on:click=move |_| actions::exec(&ctx_exit, Command::AnimExit)>
-                <span>"Cerrar animación"</span>
+                <span>"Cerrar animaci├│n"</span>
             </button>
         </div>
     }
@@ -1789,7 +1095,7 @@ fn AnimTimeline() -> impl IntoView {
                         class="tl-key"
                         class:current=*frame == current
                         style=format!("left:calc({percent}% - 5px)")
-                        title=format!("Keyframe {frame} · arrastra para mover")
+                        title=format!("Keyframe {frame} ┬À arrastra para mover")
                         on:pointerdown=move |ev| {
                             ev.prevent_default();
                             ev.stop_propagation();
