@@ -54,11 +54,30 @@ pub fn StatusBar() -> impl IntoView {
         }
     };
 
+    let ctx_cancel = ctx.clone();
     view! {
         <footer class="statusbar">
             <div class="status-left">
                 <span class="status-pulse"></span>
                 <span>{left}</span>
+                {move || {
+                    let _ = ver.get();
+                    if ctx_cancel.read(|ed| ed.video_import_active) {
+                        let c = ctx_cancel.clone();
+                        view! {
+                            <button
+                                class="status-cancel"
+                                title="Detener el análisis del vídeo"
+                                on:click=move |_| c.with(|ed| ed.cancel_video_import())
+                            >
+                                "✕ Cancelar análisis"
+                            </button>
+                        }
+                        .into_view()
+                    } else {
+                        ().into_view()
+                    }
+                }}
             </div>
             <div class="status-right">{right}</div>
         </footer>

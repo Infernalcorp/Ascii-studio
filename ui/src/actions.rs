@@ -3,6 +3,7 @@
 use wasm_bindgen::JsCast;
 
 use crate::editor::{Ctx, Modal, PanelTab};
+use crate::export;
 use crate::io;
 
 use gloo_timers::future::TimeoutFuture;
@@ -128,7 +129,7 @@ pub fn exec(ctx: &Ctx, cmd: Command) {
             });
             let ctx_progress = ctx.clone();
             let ctx_done = ctx.clone();
-            io::export_gif_async(
+            export::export_gif_async(
                 ctx.ed.clone(),
                 move |done, total| {
                     ctx_progress.with(|ed| {
@@ -156,7 +157,7 @@ pub fn exec(ctx: &Ctx, cmd: Command) {
             let cb_ctx = ctx.clone();
             {
                 let ed = ctx2.ed.borrow();
-                io::export_video_webm(&ed, move |result| {
+                export::export_video_webm(&ed, move |result| {
                     cb_ctx.with(|ed| match result {
                         Ok(name) => ed.status = format!("Vídeo WebM exportado: {name}"),
                         Err(e) => ed.status = format!("WebM: {e}"),
@@ -220,7 +221,7 @@ pub fn exec(ctx: &Ctx, cmd: Command) {
             });
             let ctx_progress = ctx.clone();
             let ctx_done = ctx.clone();
-            io::export_anim_gif_async(
+            export::export_anim_gif_async(
                 ctx.ed.clone(),
                 move |done, total| {
                     ctx_progress.with(|ed| {
@@ -248,7 +249,7 @@ pub fn exec(ctx: &Ctx, cmd: Command) {
             let cb_ctx = ctx.clone();
             {
                 let ed = ctx2.ed.borrow();
-                io::export_anim_webm(&ed, move |result| {
+                export::export_anim_webm(&ed, move |result| {
                     cb_ctx.with(|ed| match result {
                         Ok(name) => ed.status = format!("WebM exportado: {name}"),
                         Err(e) => ed.status = format!("WebM: {e}"),
@@ -364,7 +365,7 @@ pub fn exec(ctx: &Ctx, cmd: Command) {
         Command::ExportPng => {
             let (scale, transparent) = ctx.read(|ed| (ed.export_scale, ed.export_transparent));
             let ed_ptr = ctx.ed.borrow();
-            io::export_png(&ed_ptr, scale, transparent, |res| {
+            export::export_png(&ed_ptr, scale, transparent, |res| {
                 if let Err(e) = res {
                     web_sys::console::error_1(&wasm_bindgen::JsValue::from_str(&e));
                 }
@@ -373,11 +374,11 @@ pub fn exec(ctx: &Ctx, cmd: Command) {
             ctx.with(|ed| ed.status = format!("PNG exportado a {scale}x"));
         }
         Command::ExportTxt => {
-            io::export_txt(&ctx.ed.borrow());
+            export::export_txt(&ctx.ed.borrow());
             ctx.with(|ed| ed.status = "TXT exportado".into());
         }
         Command::ExportHtml => {
-            let (file, html) = io::html_export(&ctx.ed.borrow());
+            let (file, html) = export::html_export(&ctx.ed.borrow());
             io::download_text(&file, "text/html", &html);
             ctx.with(|ed| {
                 ed.html_preview = html;
@@ -386,11 +387,11 @@ pub fn exec(ctx: &Ctx, cmd: Command) {
             });
         }
         Command::ExportSvg => {
-            io::export_svg(&ctx.ed.borrow());
+            export::export_svg(&ctx.ed.borrow());
             ctx.with(|ed| ed.status = "SVG exportado".into());
         }
         Command::ExportAnsi => {
-            io::export_ansi(&ctx.ed.borrow());
+            export::export_ansi(&ctx.ed.borrow());
             ctx.with(|ed| ed.status = "ANSI exportado".into());
         }
         Command::ImportSettings => {
@@ -432,7 +433,7 @@ pub fn exec(ctx: &Ctx, cmd: Command) {
             ctx.bump();
         }
         Command::CopyAscii => {
-            io::copy_ascii(&ctx.ed.borrow());
+            export::copy_ascii(&ctx.ed.borrow());
             ctx.with(|ed| ed.status = "ASCII copiado al portapapeles".into());
         }
         Command::Delete => {

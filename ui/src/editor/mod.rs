@@ -232,6 +232,11 @@ pub struct Editor {
     pub video_fps: f64,
     pub video_fast: bool,
     pub video_play_token: u64,
+    /// Secuencia del análisis de vídeo en curso (para cancelar importaciones
+    /// antiguas si se lanza otra) y bandera de cancelación solicitada.
+    pub video_import_seq: u64,
+    pub video_import_active: bool,
+    pub video_import_cancel: bool,
     pub timeline: Option<Timeline>,
     pub timeline_sel: Option<usize>,
     pub timeline_zoom: f32,
@@ -292,6 +297,9 @@ impl Editor {
             video_fps: 10.0,
             video_fast: true,
             video_play_token: 0,
+            video_import_seq: 0,
+            video_import_active: false,
+            video_import_cancel: false,
             timeline: None,
             timeline_sel: None,
             timeline_zoom: 8.0,
@@ -737,6 +745,35 @@ impl Editor {
             .as_ref()
             .map(Timeline::len)
             .unwrap_or_else(|| self.video.as_ref().map(|v| v.frames.len()).unwrap_or(0))
+    }
+
+    /// Arranca un análisis de vídeo nuevo e invalida cualquier otro en curso.
+    pub fn begin_video_import(&mut self) -> u64 {
+        self.video_import_seq = self.video_import_seq.wrapping_add(1);
+        self.video_import_active = true;
+        self.video_import_cancel = false;
+        self.video_import_seq
+    }
+
+    /// El usuario pulsa «Cancelar análisis»: el bucle de captura termina solo.
+    pub fn cancel_video_import(&mut self) {
+        if self.video_import_active {
+            self.video_import_cancel = true;
+            self.status = "Cancelando análisis de vídeo…".into();
+        }
+    }
+
+    /// Debe consultarse desde el bucle de captura (barato, sin bump).
+    pub fn video_import_cancelled(&self, seq: u64) -> bool {
+        self.video_import_seq != seq || self.video_import_cancel || !self.video_import_active
+    }
+
+    /// Cierra el análisis si sigue siendo el vigente.
+    pub fn finish_video_import(&mut self, seq: u64) {
+        if self.video_import_seq == seq {
+            self.video_import_active = false;
+            self.video_import_cancel = false;
+        }
     }
 
     /// Sustituye el documento por el vídeo importado y muestra su primer frame.

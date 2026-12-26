@@ -13,6 +13,7 @@ mod anim;
 mod components;
 mod editor;
 mod engine;
+mod export;
 mod icons;
 mod io;
 mod model;

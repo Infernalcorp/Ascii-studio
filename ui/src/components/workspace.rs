@@ -1,5 +1,8 @@
 //! Mesa de trabajo: pestañas, lienzo, reglas, atajos de ratón y zona de arrastre.
 
+use std::cell::Cell;
+use std::rc::Rc;
+
 use leptos::*;
 use wasm_bindgen::JsCast;
 use web_sys::{File, MouseEvent, ResizeObserver};
@@ -70,12 +73,14 @@ pub fn handle_file(ctx: &Ctx, file: File) {
 }
 
 fn handle_video(ctx: &Ctx, file: File) {
-    let (mut settings, aspect, fps, fast) = ctx.read(|ed| {
+    let (mut settings, aspect, fps, fast, seq) = ctx.with(|ed| {
+        let seq = ed.begin_video_import();
         (
             ed.import.clone(),
             ed.doc.aspect,
             ed.video_fps,
             ed.video_fast,
+            seq,
         )
     });
     if fast {
@@ -83,28 +88,49 @@ fn handle_video(ctx: &Ctx, file: File) {
         // detallado queda disponible desactivando la captura rápida.
         settings.mode = ConvertMode::Tone;
     }
-    ctx.with(|ed| ed.status = "Analizando vídeo…".into());
+    ctx.with(|ed| ed.status = "Analizando vídeo… 0%".into());
 
+    let ctx_cancel = ctx.clone();
     let ctx_progress = ctx.clone();
     let ctx_done = ctx.clone();
+    // No re-renderizar por cada fotograma: como mucho ~12 veces por segundo.
+    let last_update = Rc::new(Cell::new(0.0f64));
     io::load_video(
         file,
         &settings,
         aspect,
         fps,
+        move || ctx_cancel.read(|ed| ed.video_import_cancelled(seq)),
         move |done, total| {
-            ctx_progress.with(|ed| {
-                ed.status = format!("Analizando vídeo… {done}/{total} fotogramas");
-            });
+            let now = js_sys::Date::now();
+            if done >= total || now - last_update.get() >= 80.0 {
+                last_update.set(now);
+                let pct = done.saturating_mul(100).checked_div(total).unwrap_or(0);
+                ctx_progress.with(|ed| {
+                    if ed.video_import_seq == seq {
+                        ed.status = format!("Analizando vídeo… {done}/{total} ({pct}%)");
+                    }
+                });
+            }
         },
-        move |result| match result {
-            Ok(clip) => {
-                ctx_done.with(|ed| ed.load_video_clip(clip));
-                ctx_done.fit();
-            }
-            Err(e) => {
-                ctx_done.with(|ed| ed.status = e);
-            }
+        move |result| {
+            ctx_done.with(|ed| match result {
+                Ok(clip) => {
+                    ed.finish_video_import(seq);
+                    ed.load_video_clip(clip);
+                }
+                Err(e) if e == io::VIDEO_IMPORT_CANCELLED => {
+                    ed.finish_video_import(seq);
+                    if ed.video_import_seq == seq {
+                        ed.status = "Análisis de vídeo cancelado".into();
+                    }
+                }
+                Err(e) => {
+                    ed.finish_video_import(seq);
+                    ed.status = e;
+                }
+            });
+            ctx_done.fit();
         },
     );
 }

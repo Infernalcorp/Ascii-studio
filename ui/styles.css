@@ -2971,3 +2971,19 @@ button:focus-visible {
 .tl-insp-row .ctl-live {
   width: 205px;
 }
+.status-cancel {
+  margin-left: 8px;
+  padding: 1px 7px;
+  background: #3a1d1d;
+  border: 1px solid #a94141;
+  border-radius: 3px;
+  color: #ffb4b4;
+  font: inherit;
+  font-size: 9.5px;
+  cursor: pointer;
+}
+
+.status-cancel:hover {
+  background: #5a2626;
+  color: #fff;
+}

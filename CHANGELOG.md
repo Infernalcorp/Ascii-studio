@@ -1,5 +1,26 @@
 # Changelog
 
+## 4.2.4 — «Cancelar análisis y exportadores unificados»
+
+### Añadido
+
+- **Cancelar análisis de vídeo**: botón «✕ Cancelar análisis» en la barra de
+  estado mientras se capturan fotogramas; al pulsarlo el bucle de captura se
+  detiene en el siguiente tick y el documento actual queda intacto.
+- Iniciar otro vídeo cancela automáticamente el análisis anterior (secuencia
+  de importación), evitando resultados cruzados.
+- Progreso con porcentaje **limitado a ~12 actualizaciones por segundo** para
+  que la captura no se frene re-renderizando la interfaz en cada fotograma.
+
+### Refactor
+
+- **Exportadores unificados** en `export.rs` (PNG, TXT, HTML, SVG, ANSI, GIF de
+  vídeo/animación, WebM con WebCodecs + muxer EBML, portapapeles): `io.rs` se
+  queda solo con carga/importación y proyecto (723 líneas frente a 1 600).
+- Revisados los `unwrap/expect`: los únicos que quedan son los 24
+  `use_context::<Ctx>().expect("ctx")` de componentes garantizados por la app
+  y 1 en un test; ningún `unwrap` en rutas de datos.
+
 ## 4.2.3 — «Limpieza, pruebas y módulos»
 
 ### Añadido
