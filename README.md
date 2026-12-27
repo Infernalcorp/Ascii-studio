@@ -17,14 +17,13 @@ Canvas2D y empaquetada para escritorio con **Tauri 2**.
 
 ## Vídeo de muestra
 
-<video controls muted playsinline preload="metadata" width="720">
-  <source src="https://raw.githubusercontent.com/Infernalcorp/Ascii-studio/main/docs/demo.mp4" type="video/mp4">
-  <a href="docs/demo.mp4">Descargar el vídeo de muestra</a>
-</video>
+[![Vídeo de muestra convertido a ASCII en ASCII Studio](docs/demo-poster.png)](https://cdn.jsdelivr.net/gh/Infernalcorp/Ascii-studio@main/docs/demo.mp4)
 
-Vídeo de muestra incluido en el repositorio (`docs/demo.mp4`, 51 s). Puedes
-abrirlo en ASCII Studio con **Archivo → Abrir vídeo…** y verlo convertido a
-ASCII en el timeline.
+▶ **[Reproducir el vídeo de muestra (MP4, 51 s)](https://cdn.jsdelivr.net/gh/Infernalcorp/Ascii-studio@main/docs/demo.mp4)** · también en el repositorio: [`docs/demo.mp4`](docs/demo.mp4)
+
+Vídeo de muestra incluido en el repositorio (`docs/demo.mp4`). El póster superior
+muestra ese mismo vídeo convertido a ASCII dentro del editor; puedes abrirlo en
+ASCII Studio con **Archivo → Abrir vídeo…** y verlo en el timeline.
 
 ## Capturas
 
