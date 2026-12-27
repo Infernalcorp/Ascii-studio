@@ -15,11 +15,16 @@ Canvas2D y empaquetada para escritorio con **Tauri 2**.
 
 ![Editor de ASCII Studio](docs/editor.png)
 
-## Demo
+## Vídeo de muestra
 
-Demo de animación exportada **con el propio exportador GIF de la aplicación**:
+<video controls muted playsinline preload="metadata" width="720">
+  <source src="https://raw.githubusercontent.com/Infernalcorp/Ascii-studio/main/docs/demo.mp4" type="video/mp4">
+  <a href="docs/demo.mp4">Descargar el vídeo de muestra</a>
+</video>
 
-<img src="docs/demo.gif" alt="Demo de animación ASCII: objetos con glifos animados" width="720">
+Vídeo de muestra incluido en el repositorio (`docs/demo.mp4`, 51 s). Puedes
+abrirlo en ASCII Studio con **Archivo → Abrir vídeo…** y verlo convertido a
+ASCII en el timeline.
 
 ## Capturas
 
