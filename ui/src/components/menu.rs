@@ -1,6 +1,7 @@
 //! Barra de menús y menús desplegables.
 
 use leptos::*;
+use wasm_bindgen::JsCast;
 
 use crate::actions::{self, Command};
 use crate::components::{icon, sep};
@@ -51,6 +52,7 @@ fn item_enabled(
     view! {
         <button
             class="menu-item"
+            role="menuitem"
             disabled=move || {
                 let _ = ctx_enabled.ver.get();
                 !ctx_enabled.read(enabled)
@@ -89,7 +91,7 @@ fn check_item(
         }
     };
     view! {
-        <button class="menu-item" on:click=move |_| {
+        <button class="menu-item" role="menuitem" on:click=move |_| {
             actions::exec(&ctx2, cmd);
             close_menu(&ctx_close);
         }>
@@ -101,13 +103,66 @@ fn check_item(
     .into_view()
 }
 
+fn menu_items(doc: &web_sys::Document) -> Vec<web_sys::Element> {
+    doc.query_selector(".menu .dropdown:not(.hidden)")
+        .ok()
+        .flatten()
+        .and_then(|dropdown| {
+            dropdown
+                .query_selector_all(".menu-item:not(:disabled)")
+                .ok()
+        })
+        .map(|list| {
+            (0..list.length())
+                .filter_map(|i| list.item(i))
+                .filter_map(|node| node.dyn_into::<web_sys::Element>().ok())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn focus_menu_item(doc: &web_sys::Document, delta: i32) {
+    let items = menu_items(doc);
+    if items.is_empty() {
+        return;
+    }
+    let active = doc.active_element();
+    let current = active.and_then(|a| items.iter().position(|el| el.is_same_node(Some(&a))));
+    let next = match current {
+        Some(i) => (i as i32 + delta).rem_euclid(items.len() as i32) as usize,
+        None => {
+            if delta >= 0 {
+                0
+            } else {
+                items.len() - 1
+            }
+        }
+    };
+    if let Some(el) = items
+        .get(next)
+        .and_then(|e| e.dyn_ref::<web_sys::HtmlElement>())
+    {
+        let _ = el.focus();
+    }
+}
+
+fn focus_menu_edge(doc: &web_sys::Document, first: bool) {
+    let items = menu_items(doc);
+    let item = if first { items.first() } else { items.last() };
+    if let Some(el) = item.and_then(|e| e.dyn_ref::<web_sys::HtmlElement>()) {
+        let _ = el.focus();
+    }
+}
+
 fn menu_root(name: &'static str, open: RwSignal<Option<&'static str>>, items: Vec<View>) -> View {
     let ctx = use_context::<Ctx>().expect("ctx");
     let ctx_enter = ctx.clone();
     let ctx_menu = ctx.clone();
+    let ctx_key = ctx.clone();
     view! {
         <div
             class="menu"
+            role="none"
             on:mouseenter=move |_| {
                 if open.get_untracked().is_some() {
                     open.set(Some(name));
@@ -117,6 +172,15 @@ fn menu_root(name: &'static str, open: RwSignal<Option<&'static str>>, items: Ve
         >
             <button
                 class="menu-btn"
+                role="menuitem"
+                aria-haspopup="menu"
+                attr:aria-expanded=move || {
+                    if open.get() == Some(name) {
+                        "true"
+                    } else {
+                        "false"
+                    }
+                }
                 class:active=move || open.get() == Some(name)
                 on:click=move |_| {
                     let next = if open.get_untracked() == Some(name) {
@@ -127,10 +191,32 @@ fn menu_root(name: &'static str, open: RwSignal<Option<&'static str>>, items: Ve
                     open.set(next);
                     ctx_menu.with(|ed| ed.menu_open = next.is_some());
                 }
+                on:keydown=move |ev| {
+                    if ev.key() == "ArrowDown" {
+                        ev.prevent_default();
+                        open.set(Some(name));
+                        ctx_key.with(|ed| ed.menu_open = true);
+                        leptos::set_timeout(
+                            move || {
+                                if let Some(doc) =
+                                    web_sys::window().and_then(|w| w.document())
+                                {
+                                    focus_menu_edge(&doc, true);
+                                }
+                            },
+                            std::time::Duration::from_millis(0),
+                        );
+                    }
+                }
             >
                 {name}
             </button>
-            <div class="dropdown" class:hidden=move || open.get() != Some(name)>{items}</div>
+            <div
+                class="dropdown"
+                role="menu"
+                aria-label=name
+                class:hidden=move || open.get() != Some(name)
+            >{items}</div>
         </div>
     }
     .into_view()
@@ -145,9 +231,78 @@ pub fn MenuBar() -> impl IntoView {
     let ctx_leave = ctx.clone();
     let open_esc = open;
     window_event_listener(ev::keydown, move |ev| {
-        if ev.key() == "Escape" && open_esc.get_untracked().is_some() {
+        if open_esc.get_untracked().is_none() {
+            return;
+        }
+        let key = ev.key();
+        if key == "Escape" {
+            ev.prevent_default();
             open_esc.set(None);
             ctx_esc.with(|ed| ed.menu_open = false);
+            return;
+        }
+        let Some(doc) = web_sys::window().and_then(|w| w.document()) else {
+            return;
+        };
+        match key.as_str() {
+            "ArrowDown" => {
+                ev.prevent_default();
+                focus_menu_item(&doc, 1);
+            }
+            "ArrowUp" => {
+                ev.prevent_default();
+                focus_menu_item(&doc, -1);
+            }
+            "Home" => {
+                ev.prevent_default();
+                focus_menu_edge(&doc, true);
+            }
+            "End" => {
+                ev.prevent_default();
+                focus_menu_edge(&doc, false);
+            }
+            "ArrowRight" | "ArrowLeft" => {
+                ev.prevent_default();
+                let current = open_esc.get_untracked();
+                let buttons: Vec<web_sys::Element> = doc
+                    .query_selector_all(".menu-btn")
+                    .ok()
+                    .map(|list| {
+                        (0..list.length())
+                            .filter_map(|i| list.item(i))
+                            .filter_map(|node| node.dyn_into::<web_sys::Element>().ok())
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                let Some(index) = buttons.iter().position(|b| {
+                    b.text_content().map(|t| t.trim().to_string()).as_deref() == current
+                }) else {
+                    return;
+                };
+                let len = buttons.len() as i32;
+                let step = if key == "ArrowRight" { 1 } else { -1 };
+                let next = ((index as i32 + step).rem_euclid(len)) as usize;
+                let target = buttons[next].clone();
+                open_esc.set(None);
+                ctx_esc.with(|ed| ed.menu_open = false);
+                leptos::set_timeout(
+                    move || {
+                        if let Some(el) = target.dyn_ref::<web_sys::HtmlElement>() {
+                            el.click();
+                        }
+                        leptos::set_timeout(
+                            move || {
+                                if let Some(doc) = web_sys::window().and_then(|w| w.document()) {
+                                    focus_menu_edge(&doc, true);
+                                }
+                            },
+                            std::time::Duration::from_millis(0),
+                        );
+                    },
+                    std::time::Duration::from_millis(0),
+                );
+            }
+            _ => {}
         }
     });
 
@@ -500,7 +655,7 @@ pub fn MenuBar() -> impl IntoView {
                 <span class="brand-name">"ASCII STUDIO"</span>
                 <span class="brand-ver">{concat!(env!("CARGO_PKG_VERSION_MAJOR"), ".", env!("CARGO_PKG_VERSION_MINOR"))}</span>
             </div>
-            <nav class="menus">
+            <nav class="menus" role="menubar" aria-label="Menú principal">
                 {menu_files}
                 {menu_edit}
                 {menu_image}

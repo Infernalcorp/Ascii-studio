@@ -16,7 +16,7 @@
   --border-2: #3a3a3a;
   --text: #e8e8e8;
   --muted: #9a9a9a;
-  --dim: #6d6d6d;
+  --dim: #8f8f8f;
   --accent: #ff5a5a;
   --accent-2: #ff8a5a;
   --accent-dim: #4a1c1c;
@@ -250,7 +250,7 @@ button {
   font-family: var(--mono);
   font-size: 8px;
   letter-spacing: 0.12em;
-  color: #7a7a7a;
+  color: #9a9a9a;
   border: 1px solid var(--border);
   padding: 2px 5px;
   border-radius: 2px;
@@ -315,7 +315,7 @@ button {
 
 .opt-hint {
   font-size: 10px;
-  color: #777;
+  color: #9a9a9a;
   max-width: 380px;
   white-space: nowrap;
   overflow: hidden;
@@ -680,7 +680,7 @@ button {
   bottom: 1px;
   font-family: var(--mono);
   font-size: 7px;
-  color: #6f6f6f;
+  color: #8f8f8f;
 }
 
 .tool-btn.active .tool-key {
@@ -801,7 +801,7 @@ button {
 .doc-tab-dims {
   font-family: var(--mono);
   font-size: 8.5px;
-  color: #777;
+  color: #9a9a9a;
   white-space: nowrap;
 }
 
@@ -1128,7 +1128,7 @@ button {
 }
 
 .section-meta {
-  color: #666;
+  color: #8f8f8f;
   font-family: var(--mono);
   letter-spacing: 0;
 }
@@ -1323,7 +1323,7 @@ button {
 .history-item .ico {
   width: 11px;
   height: 11px;
-  color: #777;
+  color: #9a9a9a;
 }
 
 .history-item:hover {
@@ -1334,7 +1334,7 @@ button {
 
 .empty-note {
   font-size: 9.5px;
-  color: #666;
+  color: #8f8f8f;
   padding: 4px 2px;
 }
 
@@ -1359,7 +1359,7 @@ button {
   padding: 0 10px;
   border-top: 1px solid var(--border);
   font-size: 8.5px;
-  color: #777;
+  color: #9a9a9a;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -1526,7 +1526,7 @@ button {
   background: transparent;
   border: 1px solid transparent;
   border-radius: 3px;
-  color: #999;
+  color: #a6a6a6;
 }
 
 .modal-close .ico {
@@ -1563,7 +1563,7 @@ button {
 .modal-hint {
   flex: 1;
   font-size: 9.5px;
-  color: #777;
+  color: #9a9a9a;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -1611,7 +1611,7 @@ button {
 .preview-foot {
   margin-top: 3px;
   font-size: 8.5px;
-  color: #666;
+  color: #8f8f8f;
 }
 
 .form-pane {
@@ -1681,7 +1681,7 @@ button {
 .form-note {
   font-size: 9.5px;
   line-height: 1.5;
-  color: #777;
+  color: #9a9a9a;
   margin: 0 0 4px 108px;
 }
 
@@ -1721,7 +1721,7 @@ button {
 }
 
 .field input:focus {
-  border-color: #777;
+  border-color: #9a9a9a;
 }
 
 .field-row {
@@ -1759,7 +1759,7 @@ button {
 .preset-size {
   font-family: var(--mono);
   font-size: 8.5px;
-  color: #777;
+  color: #9a9a9a;
 }
 
 .newdoc-preview {
@@ -1848,13 +1848,13 @@ button {
   font-size: 8px;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: #777;
+  color: #9a9a9a;
 }
 
 .about-foot {
   font-family: var(--mono);
   font-size: 8.5px;
-  color: #666;
+  color: #8f8f8f;
   margin: 0;
 }
 
@@ -1874,7 +1874,7 @@ button {
   font-size: 8px;
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: #6f6f6f;
+  color: #8f8f8f;
   border-bottom: 1px solid #2b2b2b;
   margin-bottom: 4px;
 }
@@ -2134,9 +2134,11 @@ button {
   cursor: pointer;
 }
 
-button:focus-visible {
-  outline: 1px solid #9a9a9a;
-  outline-offset: 1px;
+button:focus-visible,
+a:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid #cfcfcf;
+  outline-offset: 2px;
 }
 
 /* --- Timeline de animación --- */
@@ -2544,7 +2546,7 @@ button:focus-visible {
   left: 3px;
   font-family: var(--mono);
   font-size: 8px;
-  color: #6f6f6f;
+  color: #8f8f8f;
 }
 
 .tl-strip {
@@ -2750,7 +2752,7 @@ button:focus-visible {
   height: 22px;
   background: transparent;
   border: 0;
-  color: #999;
+  color: #a6a6a6;
 }
 
 .tl-insp-close:hover {
@@ -2837,7 +2839,7 @@ button:focus-visible {
   font-family: var(--mono);
   font-size: 8.5px;
   letter-spacing: 0.16em;
-  color: #777;
+  color: #9a9a9a;
 }
 
 .shape-menu-item {
@@ -2863,7 +2865,7 @@ button:focus-visible {
   border-top: 1px solid var(--border);
   font-size: 9px;
   line-height: 1.4;
-  color: #777;
+  color: #9a9a9a;
 }
 /* ------------------------------------------------- modal HTML y cierre */
 .modal-html {
@@ -2986,4 +2988,15 @@ button:focus-visible {
 .status-cancel:hover {
   background: #5a2626;
   color: #fff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
 }

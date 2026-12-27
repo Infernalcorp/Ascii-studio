@@ -39,6 +39,14 @@ use components::status::StatusBar;
 use components::toolbox::Toolbox;
 use components::workspace::{handle_file, Workspace};
 use editor::{Ctx, Editor, Modal, PickerDrag};
+fn reduced_motion() -> bool {
+    web_sys::window()
+        .and_then(|w| w.match_media("(prefers-reduced-motion: reduce)").ok())
+        .flatten()
+        .map(|query| query.matches())
+        .unwrap_or(false)
+}
+
 fn is_editing(target: Option<web_sys::EventTarget>) -> bool {
     let Some(target) = target else { return false };
     let Ok(el) = target.dyn_into::<web_sys::Element>() else {
@@ -525,7 +533,7 @@ fn App() -> impl IntoView {
             let ver_now = ctx_ants.ver.get_untracked();
             let (animate, is_import) = ctx_ants.read(|ed| {
                 (
-                    ed.selection.active && ed.view.show_ants,
+                    ed.selection.active && ed.view.show_ants && !reduced_motion(),
                     ed.modal == Modal::Import,
                 )
             });

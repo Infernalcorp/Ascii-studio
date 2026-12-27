@@ -129,4 +129,4 @@ efectos de entrada/pulso/disolución.
 
 | App | Versión | Tecnología | Ruta | Tags de release |
 | --- | --- | --- | --- | --- |
-| ASCII Studio (imagen + vídeo + animación) | 4.2.4 | Rust + Leptos + Tauri | `src-tauri/`, `ui/` | `ascii-studio-v*` |
+| ASCII Studio (imagen + vídeo + animación) | 4.2.5 | Rust + Leptos + Tauri | `src-tauri/`, `ui/` | `ascii-studio-v*` |

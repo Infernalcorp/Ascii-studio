@@ -14,7 +14,7 @@ on:
       version:
         description: "Versión X.Y.Z"
         required: true
-        default: "4.2.4"
+        default: "4.2.5"
 
 permissions:
   contents: write
@@ -112,6 +112,15 @@ jobs:
             calibrado, capas, selección por objeto, animación por objetos con
             glifos que rotan y se mezclan, assets integrados y exportación a PNG,
             TXT, SVG, HTML, ANSI, GIF y WebM.
+
+            ### Novedades de la 4.2.5 «Accesibilidad, seguridad y pulido»
+
+            - Menús y modales con roles ARIA, navegación por teclado y foco
+              gestionado; barra de estado aria-live.
+            - Más contraste en textos atenuados, foco visible reforzado y
+              respeto a `prefers-reduced-motion`.
+            - Proyectos validados al abrir (tamaño, dimensiones, capas y
+              animación), `save_export` sanea nombres y se retira `pick_media`.
 
             ### Novedades de la 4.2.4 «Cancelar análisis y exportadores unificados»
 

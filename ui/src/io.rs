@@ -654,7 +654,91 @@ fn video_base_name(name: &str) -> String {
     }
 }
 
+const MAX_DOC_DIM: usize = 400;
+const MAX_LAYERS: usize = 64;
+const MAX_ANIM_OBJECTS: usize = 256;
+const MAX_ANIM_FRAMES: usize = 600;
+const MAX_OBJECT_CELLS: usize = 200_000;
+
+/// Valida un proyecto no confiable antes de aplicarlo y normaliza ajustes.
+pub fn validate_project(project: &mut ProjectFile) -> Result<(), String> {
+    let doc = &project.doc;
+    if doc.width < 4 || doc.height < 4 || doc.width > MAX_DOC_DIM || doc.height > MAX_DOC_DIM {
+        return Err(format!(
+            "Proyecto inválido: lienzo {}×{} fuera de rango (4–{MAX_DOC_DIM})",
+            doc.width, doc.height
+        ));
+    }
+    let cells = doc.width * doc.height;
+    if doc.layers.is_empty() || doc.layers.len() > MAX_LAYERS {
+        return Err(format!(
+            "Proyecto inválido: {} capas (máximo {MAX_LAYERS})",
+            doc.layers.len()
+        ));
+    }
+    if doc.layers.iter().any(|layer| layer.cells.len() != cells) {
+        return Err("Proyecto inválido: las celdas de una capa no coinciden con el lienzo".into());
+    }
+    if doc.active >= doc.layers.len() {
+        return Err("Proyecto inválido: capa activa fuera de rango".into());
+    }
+    if let Some(anim) = project.anim.as_mut() {
+        if anim.cols < 4 || anim.cols > MAX_DOC_DIM || anim.rows < 4 || anim.rows > MAX_DOC_DIM {
+            return Err(format!(
+                "Proyecto inválido: animación {}×{} fuera de rango",
+                anim.cols, anim.rows
+            ));
+        }
+        if anim.frames == 0 || anim.frames > MAX_ANIM_FRAMES {
+            return Err(format!(
+                "Proyecto inválido: {} fotogramas de animación (máximo {MAX_ANIM_FRAMES})",
+                anim.frames
+            ));
+        }
+        if !anim.fps.is_finite() || anim.fps <= 0.0 || anim.fps > 120.0 {
+            return Err("Proyecto inválido: FPS de animación fuera de rango".into());
+        }
+        if anim.objects.len() > MAX_ANIM_OBJECTS {
+            return Err(format!(
+                "Proyecto inválido: {} objetos de animación (máximo {MAX_ANIM_OBJECTS})",
+                anim.objects.len()
+            ));
+        }
+        for object in &anim.objects {
+            let rows = object.art.len();
+            let cols = object.art.first().map(|row| row.len()).unwrap_or(0);
+            if rows > MAX_DOC_DIM
+                || cols > MAX_DOC_DIM
+                || rows.saturating_mul(cols) > MAX_OBJECT_CELLS
+            {
+                return Err("Proyecto inválido: arte de objeto demasiado grande".into());
+            }
+            if object.art.iter().any(|row| row.len() != cols) {
+                return Err("Proyecto inválido: arte de objeto con filas irregulares".into());
+            }
+            if object.keys.len() > 4096 {
+                return Err("Proyecto inválido: demasiados keyframes en un objeto".into());
+            }
+        }
+    }
+    project.import.columns = project.import.columns.clamp(20, 160);
+    if project.import.charset != usize::MAX
+        && project.import.charset >= crate::engine::CHARSETS.len()
+    {
+        project.import.charset = 0;
+    }
+    if project.import.palette >= crate::engine::PALETTES.len() {
+        project.import.palette = 0;
+    }
+    Ok(())
+}
+
 pub fn read_project(file: File, cb: impl FnOnce(Result<ProjectFile, String>) + 'static) {
+    const MAX_PROJECT_BYTES: f64 = 64.0 * 1024.0 * 1024.0;
+    if file.size() > MAX_PROJECT_BYTES {
+        cb(Err("Proyecto demasiado grande (máximo 64 MB)".into()));
+        return;
+    }
     let Ok(reader) = FileReader::new() else {
         cb(Err("No se pudo leer el proyecto".into()));
         return;
@@ -669,7 +753,11 @@ pub fn read_project(file: File, cb: impl FnOnce(Result<ProjectFile, String>) + '
             .and_then(|v| v.as_string())
             .unwrap_or_default();
         let parsed = serde_json::from_str::<ProjectFile>(&text)
-            .map_err(|e| format!("Proyecto inválido: {e}"));
+            .map_err(|e| format!("Proyecto inválido: {e}"))
+            .and_then(|mut project| {
+                validate_project(&mut project)?;
+                Ok(project)
+            });
         if let Some(cb) = cb2.borrow_mut().take() {
             cb(parsed);
         }
@@ -719,5 +807,66 @@ pub fn safe_name(name: &str) -> String {
         "ascii-studio".into()
     } else {
         trimmed.to_string()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample_project() -> ProjectFile {
+        ProjectFile {
+            app: APP_ID.into(),
+            version: 2,
+            doc: Doc::new(12, 8),
+            import: ImportSettings::default(),
+            charset: 0,
+            anim: None,
+        }
+    }
+
+    #[test]
+    fn validate_project_accepts_valid_project() {
+        let mut project = sample_project();
+        assert!(validate_project(&mut project).is_ok());
+    }
+
+    #[test]
+    fn validate_project_rejects_huge_canvas() {
+        let mut project = sample_project();
+        project.doc.width = 5000;
+        assert!(validate_project(&mut project)
+            .unwrap_err()
+            .contains("lienzo"));
+    }
+
+    #[test]
+    fn validate_project_rejects_mismatched_layer_cells() {
+        let mut project = sample_project();
+        project.doc.layers[0].cells.pop();
+        assert!(validate_project(&mut project).is_err());
+    }
+
+    #[test]
+    fn validate_project_rejects_too_many_frames() {
+        let mut project = sample_project();
+        let mut anim = AnimDoc::new(16, 12);
+        anim.frames = 10_000;
+        project.anim = Some(anim);
+        assert!(validate_project(&mut project)
+            .unwrap_err()
+            .contains("fotogramas"));
+    }
+
+    #[test]
+    fn validate_project_clamps_import_settings() {
+        let mut project = sample_project();
+        project.import.columns = 99_999;
+        project.import.charset = 9_999;
+        project.import.palette = 9_999;
+        validate_project(&mut project).unwrap();
+        assert_eq!(project.import.columns, 160);
+        assert_eq!(project.import.charset, 0);
+        assert_eq!(project.import.palette, 0);
     }
 }

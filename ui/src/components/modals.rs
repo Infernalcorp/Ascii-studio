@@ -1,6 +1,10 @@
 //! Modales: importación, documento nuevo, tamaño de lienzo, acerca de y atajos.
 
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
+
 use leptos::*;
+use wasm_bindgen::JsCast;
 
 use crate::components::{check_box, color_field, icon, select_field, slider, text_field};
 use crate::editor::{Ctx, Modal};
@@ -42,7 +46,14 @@ fn shell(
                 );
             }
         >
-            <div class=format!("modal {size}") on:click=move |ev| ev.stop_propagation()>
+            <div
+                class=format!("modal {size}")
+                role="dialog"
+                aria-modal="true"
+                aria-label=title
+                tabindex="-1"
+                on:click=move |ev| ev.stop_propagation()
+            >
                 <header class="modal-head">
                     <div class="modal-title-block">
                         <h2>{title}</h2>
@@ -69,6 +80,62 @@ fn shell(
 
 #[component]
 pub fn Modals() -> impl IntoView {
+    let ctx = use_context::<Ctx>().expect("ctx");
+    let ctx_focus = ctx.clone();
+    let previous: Rc<RefCell<Option<web_sys::HtmlElement>>> = Rc::new(RefCell::new(None));
+    let prev_effect = previous.clone();
+    let had_modal = Rc::new(Cell::new(false));
+    let had_effect = had_modal.clone();
+    // Al abrir un modal enfoca su primer control; al cerrarlo devuelve el foco.
+    create_effect(move |_| {
+        let _ = ctx_focus.ver.get();
+        let open = ctx_focus.read(|ed| ed.modal != Modal::None);
+        if open && !had_effect.get() {
+            had_effect.set(true);
+            if let Some(doc) = web_sys::window().and_then(|w| w.document()) {
+                *prev_effect.borrow_mut() = doc
+                    .active_element()
+                    .and_then(|el| el.dyn_into::<web_sys::HtmlElement>().ok());
+                leptos::set_timeout(
+                    move || {
+                        let Some(doc) = web_sys::window().and_then(|w| w.document()) else {
+                            return;
+                        };
+                        let Some(backdrop) = doc
+                            .query_selector(".modal-backdrop:not(.hidden)")
+                            .ok()
+                            .flatten()
+                        else {
+                            return;
+                        };
+                        let field = backdrop.query_selector(
+                            ".modal-body input:not(:disabled), .modal-body select:not(:disabled), .modal-body textarea:not(:disabled)",
+                        );
+                        let control = backdrop.query_selector(
+                            ".modal-body button:not(:disabled), .modal-foot button:not(:disabled)",
+                        );
+                        let close = backdrop.query_selector(".modal-close");
+                        let target = field
+                            .ok()
+                            .flatten()
+                            .or(control.ok().flatten())
+                            .or(close.ok().flatten())
+                            .or_else(|| backdrop.query_selector(".modal").ok().flatten())
+                            .and_then(|el| el.dyn_into::<web_sys::HtmlElement>().ok());
+                        if let Some(el) = target {
+                            let _ = el.focus();
+                        }
+                    },
+                    std::time::Duration::from_millis(0),
+                );
+            }
+        } else if !open && had_effect.get() {
+            had_effect.set(false);
+            if let Some(el) = prev_effect.borrow_mut().take() {
+                let _ = el.focus();
+            }
+        }
+    });
     view! {
         <ImportModal/>
         <NewDocModal/>

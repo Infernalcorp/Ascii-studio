@@ -59,7 +59,7 @@ pub fn StatusBar() -> impl IntoView {
         <footer class="statusbar">
             <div class="status-left">
                 <span class="status-pulse"></span>
-                <span>{left}</span>
+                <span role="status" aria-live="polite">{left}</span>
                 {move || {
                     let _ = ver.get();
                     if ctx_cancel.read(|ed| ed.video_import_active) {

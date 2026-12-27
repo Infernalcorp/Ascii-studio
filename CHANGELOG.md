@@ -1,5 +1,31 @@
 # Changelog
 
+## 4.2.5 — «Accesibilidad, seguridad y pulido»
+
+### Accesibilidad
+
+- **Menús ARIA**: `menubar`/`menu`/`menuitem`, `aria-haspopup` y
+  `aria-expanded`; navegación con flechas, Inicio/Fin y Escape.
+- **Modales** con `role="dialog"` y `aria-modal="true"`: al abrir enfocan el
+  primer campo y al cerrar devuelven el foco a donde estaba.
+- **Barra de estado** con `role="status"` y `aria-live="polite"`; botones de
+  icono del timeline con `aria-label`.
+- **Foco visible** reforzado (2 px) y **contraste** de textos atenuados subido
+  (`#666/#777/#6f6f6f` → `#8f8f8f/#9a9a9a`, `--dim: #8f8f8f`).
+- **`prefers-reduced-motion`** respetado en CSS y en las hormigas de selección.
+
+### Seguridad
+
+- Eliminado el comando `pick_media` del shell Tauri (sin uso desde 4.2.1):
+  menos superficie IPC.
+- `save_export` sanea en Rust el nombre propuesto (sin rutas, controles ni
+  caracteres inválidos).
+- **Carga de proyecto validada**: tamaño máximo 64 MB, lienzo 4–400, hasta 64
+  capas con celdas coherentes, animación ≤600 fotogramas y ≤256 objetos con
+  arte regular, y normalización de columnas/carácter/paleta. Un proyecto
+  inválido se rechaza con mensaje claro sin tocar el documento actual.
+- 5 tests nuevos de validación de proyectos (26 en total).
+
 ## 4.2.4 — «Cancelar análisis y exportadores unificados»
 
 ### Añadido

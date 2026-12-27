@@ -5,6 +5,26 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use base64::Engine;
 use tauri::{Emitter, Manager, State, WindowEvent};
 
+/// Deja el nombre propuesto como un nombre de archivo plano y seguro.
+fn safe_export_name(name: &str) -> String {
+    let cleaned: String = name
+        .chars()
+        .map(|c| {
+            if c.is_control() || matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|') {
+                '_'
+            } else {
+                c
+            }
+        })
+        .collect();
+    let trimmed = cleaned.trim().trim_matches('.').trim();
+    if trimmed.is_empty() {
+        "ascii-studio".into()
+    } else {
+        trimmed.chars().take(180).collect()
+    }
+}
+
 /// Guarda un archivo exportado con el diálogo nativo de Windows.
 /// `data` llega en base64 para no serializar arrays enormes por el IPC.
 #[tauri::command]
@@ -15,7 +35,7 @@ fn save_export(name: String, data: String) -> Result<Option<String>, String> {
 
     let path = rfd::FileDialog::new()
         .set_title("Guardar desde ASCII Studio")
-        .set_file_name(&name)
+        .set_file_name(safe_export_name(&name))
         .save_file();
 
     let Some(path) = path else {
@@ -28,52 +48,6 @@ fn save_export(name: String, data: String) -> Result<Option<String>, String> {
 #[tauri::command]
 fn app_version() -> String {
     env!("CARGO_PKG_VERSION").to_string()
-}
-
-#[derive(serde::Serialize)]
-struct PickedFile {
-    name: String,
-    kind: String,
-    data: String,
-}
-
-/// Abre el diálogo nativo de Windows desde el backend (siempre en primer plano)
-/// y devuelve el archivo en base64 para reutilizar el flujo del frontend.
-/// Se ejecuta fuera del hilo de la ventana para que el diálogo nunca bloquee
-/// el WebView ni deje la promesa colgada.
-#[tauri::command]
-async fn pick_media(app: tauri::AppHandle, kind: String) -> Result<Option<PickedFile>, String> {
-    use tauri::Manager;
-    if let Some(window) = app.get_webview_window("main") {
-        let _ = window.show();
-        let _ = window.unminimize();
-        let _ = window.set_focus();
-    }
-    tauri::async_runtime::spawn_blocking(move || pick_media_blocking(kind))
-        .await
-        .map_err(|error| format!("No se pudo abrir el diálogo: {error}"))?
-}
-
-fn pick_media_blocking(kind: String) -> Result<Option<PickedFile>, String> {
-    let dialog = rfd::FileDialog::new().set_title("Abrir en ASCII Studio");
-    let dialog = match kind.as_str() {
-        "video" => dialog.add_filter("Vídeo", &["mp4", "webm", "mov", "m4v", "mkv", "ogv"]),
-        "project" => dialog.add_filter("Proyecto ASCII Studio", &["json", "ascs"]),
-        _ => dialog.add_filter("Imagen", &["png", "jpg", "jpeg", "webp", "gif", "bmp"]),
-    };
-    let Some(path) = dialog.pick_file() else {
-        return Ok(None);
-    };
-    let bytes = std::fs::read(&path).map_err(|e| format!("No se pudo leer el archivo: {e}"))?;
-    let name = path
-        .file_name()
-        .map(|value| value.to_string_lossy().to_string())
-        .unwrap_or_else(|| "archivo".to_string());
-    Ok(Some(PickedFile {
-        name,
-        kind,
-        data: base64::engine::general_purpose::STANDARD.encode(bytes),
-    }))
 }
 
 #[derive(Default)]
@@ -111,7 +85,6 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             save_export,
             app_version,
-            pick_media,
             set_dirty,
             confirm_close
         ])

@@ -735,7 +735,7 @@ fn TimelineBoard() -> impl IntoView {
                     <div class="timeline-toolbar">
                         <button
                             class="tl-btn"
-                            title="Reproducir o pausar (Espacio)"
+                            title="Reproducir o pausar (Espacio)" aria-label="Reproducir o pausar (Espacio)"
                             on:click=move |_| {
                                 actions::exec(&ctx_play, Command::VideoPlayPause);
                             }
@@ -744,14 +744,14 @@ fn TimelineBoard() -> impl IntoView {
                         </button>
                         <button
                             class="tl-btn"
-                            title="Dividir clip en el cursor (S)"
+                            title="Dividir clip en el cursor (S)" aria-label="Dividir clip en el cursor (S)"
                             on:click=move |_| {
                                 ctx_split.with(|ed| ed.timeline_split());
                             }
                         >{icon("scissors")}</button>
                         <button
                             class="tl-btn"
-                            title="Borrar clip seleccionado (Supr)"
+                            title="Borrar clip seleccionado (Supr)" aria-label="Borrar clip seleccionado (Supr)"
                             on:click=move |_| {
                                 ctx_delete.with(|ed| ed.timeline_delete());
                             }
@@ -773,21 +773,21 @@ fn TimelineBoard() -> impl IntoView {
                         </label>
                         <button
                             class="tl-btn tl-btn-wide"
-                            title="Añadir una pista encima"
+                            title="Añadir una pista encima" aria-label="Añadir una pista encima"
                             on:click=move |_| {
                                 ctx_track.with(|ed| ed.timeline_add_track());
                             }
                         >"+ Pista"</button>
                         <button
                             class="tl-btn tl-btn-wide"
-                            title="Añadir una capa de texto encima"
+                            title="Añadir una capa de texto encima" aria-label="Añadir una capa de texto encima"
                             on:click=move |_| {
                                 ctx_text.with(|ed| ed.timeline_add_text());
                             }
                         >"T Texto"</button>
                         <button
                             class="tl-btn tl-btn-wide"
-                            title="Añadir una capa de color sólido"
+                            title="Añadir una capa de color sólido" aria-label="Añadir una capa de color sólido"
                             on:click=move |_| {
                                 ctx_solid.with(|ed| ed.timeline_add_solid());
                             }
@@ -801,14 +801,14 @@ fn TimelineBoard() -> impl IntoView {
                         <div class="tl-spacer"></div>
                         <button
                             class="tl-btn tl-btn-wide"
-                            title="Exportar todo el timeline como GIF animado"
+                            title="Exportar todo el timeline como GIF animado" aria-label="Exportar todo el timeline como GIF animado"
                             on:click=move |_| {
                                 actions::exec(&ctx_gif, Command::VideoExportGif);
                             }
                         >{icon("download")}" GIF"</button>
                         <button
                             class="tl-btn tl-btn-wide"
-                            title="Exportar todo el timeline como vídeo WebM"
+                            title="Exportar todo el timeline como vídeo WebM" aria-label="Exportar todo el timeline como vídeo WebM"
                             on:click=move |_| {
                                 actions::exec(&ctx_webm, Command::VideoExportWebm);
                             }
@@ -817,7 +817,7 @@ fn TimelineBoard() -> impl IntoView {
                         <span class="tl-counter">{move || counter.get()}</span>
                         <button
                             class="tl-btn"
-                            title="Alejar timeline"
+                            title="Alejar timeline" aria-label="Alejar timeline"
                             on:click=move |_| {
                                 ctx_zoom_out.with(|ed| {
                                     ed.timeline_zoom = (ed.timeline_zoom / 1.3).clamp(2.0, 40.0);
@@ -826,7 +826,7 @@ fn TimelineBoard() -> impl IntoView {
                         >{icon("zoom-out")}</button>
                         <button
                             class="tl-btn"
-                            title="Acercar timeline"
+                            title="Acercar timeline" aria-label="Acercar timeline"
                             on:click=move |_| {
                                 ctx_zoom_in.with(|ed| {
                                     ed.timeline_zoom = (ed.timeline_zoom * 1.3).clamp(2.0, 40.0);
